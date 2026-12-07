@@ -1,0 +1,139 @@
+package model;
+
+import exception.GecersizKargoException;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/** Paket ve evrak kayıtlarının ortak kimliğini ve doğrulamalarını taşır. */
+public abstract class Gonderi {
+    private static final Pattern TAKIP_BICIMI =
+            Pattern.compile("(?=[a-z0-9]*[a-z])(?=[a-z0-9]*[0-9])[a-z0-9]{10}",
+                    Pattern.CASE_INSENSITIVE);
+    private static final Pattern HESAP_BICIMI = Pattern.compile("[a-z0-9][a-z0-9._-]{0,31}", Pattern.CASE_INSENSITIVE);
+    private static final int METIN_SINIRI = 80;
+
+    private final String takipNo;
+    private final Durum durum;
+    private String alici;
+    private String aliciHesabi;
+    private String firma;
+    private Boyut boyut;
+
+    /** Yeni gönderiyi teslimat noktası bekleyen kayıt durumunda başlatır. */
+    protected Gonderi(String takipNo, String alici, String aliciHesabi, String firma, Boyut boyut) {
+        this.takipNo = takipNoDogrula(takipNo);
+        this.durum = Durum.KAYITLI;
+        setAlici(alici);
+        setAliciHesabi(aliciHesabi);
+        setFirma(firma);
+        setBoyut(boyut);
+    }
+
+    /** Sorguda takip numarasının küçük harfle yazılmasına da izin verir. */
+    public static String takipNoDogrula(String metin) {
+        if (metin == null || !TAKIP_BICIMI.matcher(metin.strip()).matches()) {
+            throw new GecersizKargoException("Takip numarası 10 karakter olmalı ve harf ile rakam içermeli.");
+        }
+        return metin.strip().toUpperCase(Locale.ROOT);
+    }
+
+    /** Sekme ve satır ayırıcılarını reddederek TSV alanlarını korur. */
+    private static String metinDogrula(String deger, String alan) {
+        if (deger == null || deger.isBlank() || deger.codePoints().anyMatch(Gonderi::ayiriciMi)) {
+            throw new GecersizKargoException(alan + " boş olamaz ve kontrol karakteri içeremez.");
+        }
+        String temiz = deger.strip();
+        if (temiz.codePointCount(0, temiz.length()) > METIN_SINIRI) {
+            throw new GecersizKargoException(alan + " en fazla " + METIN_SINIRI + " karakter olabilir.");
+        }
+        return temiz;
+    }
+
+    /** Dosya okuyucusunun satır kesilmesi saydığı karakterleri ayırır. */
+    private static boolean ayiriciMi(int karakter) {
+        return Character.isISOControl(karakter) || karakter == 0x2028 || karakter == 0x2029;
+    }
+
+    /** Alıcı adını kayıt öncesinde doğrular. */
+    public static String aliciDogrula(String alici) {
+        return metinDogrula(alici, "Alıcı adı");
+    }
+
+    /** Hesap adını doğrular ve dosyada kullanılan biçime getirir. */
+    public static String aliciHesabiDogrula(String aliciHesabi) {
+        String hesap = metinDogrula(aliciHesabi, "Alıcı hesabı");
+        if (!HESAP_BICIMI.matcher(hesap).matches()) {
+            throw new GecersizKargoException(
+                    "Alıcı hesabı harf veya rakamla başlamalı ve en fazla 32 karakter olmalı.");
+        }
+        return hesap.toLowerCase(Locale.ROOT);
+    }
+
+    /** Kargo firması adını kayıt öncesinde doğrular. */
+    public static String firmaDogrula(String firma) {
+        return metinDogrula(firma, "Firma");
+    }
+
+    /** Doğrulanmış alıcı adını kaydeder. */
+    public final void setAlici(String alici) {
+        this.alici = aliciDogrula(alici);
+    }
+
+    /** Kullanıcı adını tek biçimde saklar. */
+    public final void setAliciHesabi(String aliciHesabi) {
+        this.aliciHesabi = aliciHesabiDogrula(aliciHesabi);
+    }
+
+    /** Doğrulanmış kargo firması adını kaydeder. */
+    public final void setFirma(String firma) {
+        this.firma = firmaDogrula(firma);
+    }
+
+    /** Gönderiye seçilen boyutu atar. */
+    public final void setBoyut(Boyut boyut) {
+        if (boyut == null) {
+            throw new GecersizKargoException("Boyut seçilmelidir.");
+        }
+        this.boyut = boyut;
+    }
+
+    /** Gönderinin takip numarasını döndürür. */
+    public String getTakipNo() { return takipNo; }
+
+    /** Gönderinin durumunu döndürür. */
+    public Durum getDurum() { return durum; }
+
+    /** Alıcının adını döndürür. */
+    public String getAlici() { return alici; }
+
+    /** Kayda bağlı hesap adını döndürür. */
+    public String getAliciHesabi() { return aliciHesabi; }
+
+    /** Kargo firmasının adını döndürür. */
+    public String getFirma() { return firma; }
+
+    /** Seçilen boyutu döndürür. */
+    public Boyut getBoyut() { return boyut; }
+
+    /** Alt sınıfın gönderi türünü döndürür. */
+    public abstract GonderiTuru getTur();
+
+    /** Takip numarası eşleşen kayıtları aynı gönderi sayar. */
+    @Override
+    public final boolean equals(Object nesne) {
+        return nesne instanceof Gonderi diger && takipNo.equals(diger.takipNo);
+    }
+
+    /** Takip numarasından sabit bir karma değeri üretir. */
+    @Override
+    public final int hashCode() {
+        return takipNo.hashCode();
+    }
+
+    /** Gönderinin sorgu ekranında gösterilen alanlarını birleştirir. */
+    @Override
+    public String toString() {
+        return String.join(" | ", takipNo, alici, aliciHesabi, firma,
+                getTur().name(), boyut.name(), durum.name());
+    }
+}
