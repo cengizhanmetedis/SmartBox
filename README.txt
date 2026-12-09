@@ -31,3 +31,57 @@ Veri
 okur. Her satırda takip numarası, alıcı adı, alıcı hesabı, firma, tür, boyut
 ve durum yer alır. Alıcı hesabı bu turda kayda yazılan kullanıcı adıdır.
 İşlem sırasında kullanılan yerel veri ve derleme çıktıları Git dışında tutulur.
+
+--------------------------------------------------
+2. TUR - TESLIMAT NOKTASI VE DOLAP YONETIMI
+Gelistirici: Selman
+--------------------------------------------------
+
+Eklenen ozellikler
+
+- N1 ve N2 teslimat noktalari
+- Kucuk, orta ve buyuk dolap bolmeleri
+- Iki boyutlu dolap panelleri
+- Takip numarasiyla teslimat noktasi secimi
+- En kucuk uygun bos dolaba otomatik atama
+- Nokta ve ag doluluk oranlarinin hesaplanmasi
+- Dolu dolap hata yonetimi
+- Kalici teslimat ve yerlestirme bilgileri
+- Eski TSV kayitlariyla uyumluluk
+
+Guncel ana menu
+
+1. Gonderi kaydet
+2. Takip numarasiyla sorgula
+3. Teslimat noktasi sec
+4. Gonderiyi dolaba yerlestir
+5. Dolap panellerini goster
+0. Cikis
+
+Ikinci tur kabul testi
+
+1. Yeni bir gonderi olusturun.
+2. Takip numarasini not edin.
+3. Menu 3 ile N1 veya N2 noktasini secin.
+4. Menu 4 ile gonderiyi dolaba yerlestirin.
+5. Menu 5 ile dolap panelini kontrol edin.
+6. Programi kapatip yeniden baslatin.
+7. Gonderinin durumunu ve dolulugu kontrol edin.
+8. Ayni gonderiyi tekrar yerlestirmeyi deneyin.
+9. Gecersiz teslimat noktasi secmeyi deneyin.
+10. Uygun dolap kalmadiginda gonderinin
+    NOKTA_SECILDI durumunda kaldigini kontrol edin.
+
+Veri formati
+
+gonderiler.tsv dosyasina uc yeni alan eklendi:
+
+- noktaNo
+- dolapNo
+- yerlestirmeZamani
+
+Eski 7 sutunlu kayitlar desteklenmektedir.
+Yeni kayitlar 10 sutunlu formatta tutulmaktadir.
+
+Teknik aciklamalar ve test sonuclari:
+Selman_Tur2_Devir_Notu.md

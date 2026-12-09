@@ -1,6 +1,8 @@
 package model;
 
-/** Gönderinin kayıt aşamasındaki durumu. */
+/** Gönderinin teslimat sürecindeki durumları. */
 public enum Durum {
-    KAYITLI
+    KAYITLI,
+    NOKTA_SECILDI,
+    YERLESTIRILDI
 }
