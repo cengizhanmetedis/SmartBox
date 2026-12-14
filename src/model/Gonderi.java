@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /** Paket ve evrak kayıtlarının ortak kimliğini ve doğrulamalarını taşır. */
-public abstract class Gonderi {
+public abstract class Gonderi implements Comparable<Gonderi> {
     private static final Pattern TAKIP_BICIMI =
             Pattern.compile("(?=[a-z0-9]*[a-z])(?=[a-z0-9]*[0-9])[a-z0-9]{10}",
                     Pattern.CASE_INSENSITIVE);
@@ -15,6 +15,7 @@ public abstract class Gonderi {
     private final String takipNo;
     private Durum durum;
     private String noktaNo;
+    private String kuryeKodu;
     private TeslimatKaydi teslimatKaydi;
     private String alici;
     private String aliciHesabi;
@@ -108,6 +109,26 @@ public abstract class Gonderi {
     /** Seçilen teslimat noktasını döndürür. */
     public String getNoktaNo() { return noktaNo; }
 
+    /** Gönderinin bağlı olduğu kurye grubunun kodunu döndürür. */
+    public String getKuryeKodu() { return kuryeKodu; }
+
+    /** Noktası seçilmiş gönderiyi bir kez kurye grubuna bağlar. */
+    public void kuryeGrubunaEkle(String kod) {
+        if (durum != Durum.NOKTA_SECILDI || kuryeKodu != null) {
+            throw new GecersizKargoException("Yalnızca noktası seçilmiş ve grubu olmayan gönderi eklenebilir.");
+        }
+        kuryeKodu = kuryeKoduDogrula(kod);
+    }
+
+    /** Kurye kodunu kayıtta ve sorguda aynı biçime getirir. */
+    public static String kuryeKoduDogrula(String kod) {
+        String temiz = kod == null ? "" : kod.strip().toUpperCase(Locale.ROOT);
+        if (!temiz.matches("K-[A-Z0-9]{10}")) {
+            throw new GecersizKargoException("Geçersiz kurye kodu. Örnek biçim K-ABCDEF1234.");
+        }
+        return temiz;
+    }
+
     /** Dolaba yerleştirme kaydını döndürür. */
     public TeslimatKaydi getTeslimatKaydi() { return teslimatKaydi; }
 
@@ -157,6 +178,12 @@ public abstract class Gonderi {
     /** Alt sınıfın gönderi türünü döndürür. */
     public abstract GonderiTuru getTur();
 
+    /** Doğal sıralamada takip numarasını kullanır. */
+    @Override
+    public final int compareTo(Gonderi diger) {
+        return takipNo.compareTo(diger.takipNo);
+    }
+
     /** Takip numarası eşleşen kayıtları aynı gönderi sayar. */
     @Override
     public final boolean equals(Object nesne) {
@@ -176,6 +203,9 @@ public abstract class Gonderi {
                 getTur().name(), boyut.name(), durum.name());
         if (noktaNo != null) {
             bilgi += " | Nokta: " + noktaNo;
+        }
+        if (kuryeKodu != null) {
+            bilgi += " | Kurye: " + kuryeKodu;
         }
         if (teslimatKaydi != null) {
             bilgi += " | Dolap: " + teslimatKaydi.getDolapNo();

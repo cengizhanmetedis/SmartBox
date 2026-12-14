@@ -1,9 +1,11 @@
-SmartBox — 7 Aralık kayıt prototipi
+SmartBox — 3. tur: Rol konsolları
 
 Gereksinim
-Java 21 veya üstü. Komutları SmartBox klasöründe, UTF-8 destekli bir terminalde çalıştırın.
+JDK 21 veya üstü. Komutları src klasörünü içeren proje dizininde,
+UTF-8 destekli bir terminalde çalıştırın.
 
 Windows PowerShell
+    chcp 65001
     $kaynaklar = Get-ChildItem src -Recurse -Filter *.java
     javac --release 21 -encoding UTF-8 -d out $kaynaklar.FullName
     java -cp out app.Main
@@ -13,75 +15,52 @@ Linux ve macOS
     javac --release 21 -encoding UTF-8 -d out @sources.txt
     java -cp out app.Main
 
-İlk tur kabul testi
-1. Ana menüden 1'i seçin. Alıcı adı olarak Deniz Kaya, hesap olarak deniz.kaya,
-   firma olarak Örnek Kargo girin. Tür için 1 ve boyut için 2 yazın.
-2. Kayıt özetini kontrol edin ve 1 ile onaylayın. Ekranda çıkan 10 karakterli
-   takip numarasını alın. Durum KAYITLI olmalı.
-3. 0 ile çıkın ve uygulamayı aynı klasörden yeniden başlatın.
-4. 2'yi seçip aynı takip numarasını girin. Alıcı, hesap, firma, PAKET, ORTA ve
-   KAYITLI bilgileri görünmeli.
-5. Boş alıcı, geçersiz hesap veya boş firma girin. Uygulama aynı alanı yeniden
-   sorar. Sayı alanında hatalı değer girilirse yine aynı alanda kalır.
-6. Yeni bir form açıp herhangi bir adımda :iptal yazın veya özette 0 ile
-   vazgeçin. Ana menüye dönülür ve bir takip numarası üretilmez.
+Ana konsol ve rol ekranları
+  1. Gönderi yönetimi: kayıt, takip sorgusu, nokta seçimi, arama, düzeltme ve silme.
+  2. Dağıtım merkezi: grup oluşturma, gruba ekleme ve uygun gönderileri listeleme.
+  3. Kurye: kurye koduyla grup listeleme ve grup içi takip sorgusu.
+  4. Kargomat: toplu veya tekli yerleştirme ve dolap panelleri.
+  5–8. Hızlı sorgular: takip, dolap panelleri, gruba uygun gönderiler, kurye grubu.
+  0. Çıkış.
 
-Veri
-İlk başarılı kayıtta data/gonderiler.tsv oluşturulur. Uygulama dosyayı açılışta
-okur. Her satırda takip numarası, alıcı adı, alıcı hesabı, firma, tür, boyut
-ve durum yer alır. Alıcı hesabı bu turda kayda yazılan kullanıcı adıdır.
-İşlem sırasında kullanılan yerel veri ve derleme çıktıları Git dışında tutulur.
+Rol ekranlarında 0 ile ana konsola dönülür. İşlemden sonra aynı ekranda kalınır.
+Bütün ekranlar aynı gönderi verisini kullanır. Rol seçimi bir kullanıcı girişi
+veya erişim yetkisi kontrolü değildir.
 
---------------------------------------------------
-2. TUR - TESLIMAT NOKTASI VE DOLAP YONETIMI
-Gelistirici: Selman
---------------------------------------------------
+N1/N2 kabul denemesi
+1. Gönderi yönetiminde (1) kayıt işlemiyle (1) iki gönderi oluşturun.
+   Aynı ekranda nokta seçimiyle (3) birini N1'e, diğerini N2'ye yönlendirin.
+2. Ana konsola dönün. Dağıtım merkezinde (2) grup oluşturmayı (1) seçin
+   ve takip numaralarını virgül veya boşlukla ayırarak girin.
+   Gerekirse noktası seçilmiş bir gönderiyi aynı gruba ekleyebilirsiniz (2).
+3. Kurye ekranında (3) grup listelemeyi (1) veya grup içi takip sorgusunu (2)
+   seçip kurye kodunu kullanın.
+4. Kargomatta (4) toplu yerleştirmeyi (1) seçip N1 ve kurye kodunu girin.
+   N1 gönderileri yerleşmeli. Ana konsoldan kurye grubunu listelediğinizde (8)
+   N2 gönderisi NOKTA_SECILDI durumunda görünmeli.
+5. Uygulamayı kapatıp açın ve grubun aynı kodla açıldığını doğrulayın.
+   Dolap panellerini ana konsolda (6) kontrol edin, sonra N2'yi kargomatta işleyin.
 
-Eklenen ozellikler
+Kapasite denemesi
+1. Kargomat ekranında tekli yerleştirmeyle (2) N1'de iki büyük bölmeyi doldurun.
+2. N1'e yönlendirilmiş iki yeni büyük gönderiyi aynı kurye grubuna alın.
+3. Kargomat ekranında toplu yerleştirmeyi (1) açıp N1 ve kurye kodunu girin.
+4. Ana konsoldaki grup listesinde (8) iki gönderinin de beklediğini, panelde (6)
+   son büyük bölmenin boş kaldığını doğrulayın.
 
-- N1 ve N2 teslimat noktalari
-- Kucuk, orta ve buyuk dolap bolmeleri
-- Iki boyutlu dolap panelleri
-- Takip numarasiyla teslimat noktasi secimi
-- En kucuk uygun bos dolaba otomatik atama
-- Nokta ve ag doluluk oranlarinin hesaplanmasi
-- Dolu dolap hata yonetimi
-- Kalici teslimat ve yerlestirme bilgileri
-- Eski TSV kayitlariyla uyumluluk
+Gönderi yönetimi
+Yönetim ekranında arama (4), takip no, alıcı, hesap veya firma içinde arar.
+Durum, tür, boyut ve nokta filtreleri birlikte uygulanabilir. Takip no, alıcı
+ve boyut sıralanabilir. Düzeltme (5) ve silme (6) yalnızca KAYITLI gönderilere
+açıktır. Formda :iptal ile vazgeçilebilir. Silme işlemi onay ister.
 
-Guncel ana menu
+Kalıcı veri
+Program UTF-8 data/gonderiler.tsv dosyasını kullanır. 7 ve 10 sütunlu kayıtları
+okur. İlk başarılı değişiklikte 11 sütunlu biçime geçer. Eklenen kuryeKodu alanı
+grup üyeliğini kaydeder. Bir grubun ilk başarılı toplu yerleştirmesi dağıtımı
+başlatır ve daha sonra gruba gönderi eklenemez. Uygun bölme bulunamazsa hiçbir
+atama diske yazılmaz.
 
-1. Gonderi kaydet
-2. Takip numarasiyla sorgula
-3. Teslimat noktasi sec
-4. Gonderiyi dolaba yerlestir
-5. Dolap panellerini goster
-0. Cikis
+Önceki tur notları 7_Aralik_Devir_Notu.md ve Selman_Tur2_Devir_Notu.md dosyalarındadır.
+Bu turun kod eşleştirmesi ve test sonuçları 15_Aralik_Devir_Notu.md dosyasındadır.
 
-Ikinci tur kabul testi
-
-1. Yeni bir gonderi olusturun.
-2. Takip numarasini not edin.
-3. Menu 3 ile N1 veya N2 noktasini secin.
-4. Menu 4 ile gonderiyi dolaba yerlestirin.
-5. Menu 5 ile dolap panelini kontrol edin.
-6. Programi kapatip yeniden baslatin.
-7. Gonderinin durumunu ve dolulugu kontrol edin.
-8. Ayni gonderiyi tekrar yerlestirmeyi deneyin.
-9. Gecersiz teslimat noktasi secmeyi deneyin.
-10. Uygun dolap kalmadiginda gonderinin
-    NOKTA_SECILDI durumunda kaldigini kontrol edin.
-
-Veri formati
-
-gonderiler.tsv dosyasina uc yeni alan eklendi:
-
-- noktaNo
-- dolapNo
-- yerlestirmeZamani
-
-Eski 7 sutunlu kayitlar desteklenmektedir.
-Yeni kayitlar 10 sutunlu formatta tutulmaktadir.
-
-Teknik aciklamalar ve test sonuclari:
-Selman_Tur2_Devir_Notu.md
