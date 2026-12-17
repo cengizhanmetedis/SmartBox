@@ -7,6 +7,8 @@ import java.util.Objects;
 /** Gönderinin dolaba yerleştirilme bilgilerini saklar. */
 public class TeslimatKaydi {
 
+    public static final int TESLIM_SURESI_GUN = 3;
+
     private final String takipNo;
     private final String noktaNo;
     private final String dolapNo;
@@ -44,6 +46,20 @@ public class TeslimatKaydi {
 
     public LocalDateTime getYerlestirmeZamani() {
         return yerlestirmeZamani;
+    }
+
+    /** Son teslim anı, yerleştirme anından itibaren hesaplanır. */
+    public LocalDateTime getSonTeslimZamani() {
+        return yerlestirmeZamani.plusDays(TESLIM_SURESI_GUN);
+    }
+
+    public boolean suresiDolduMu(LocalDateTime simdi) {
+        return !simdi.isBefore(getSonTeslimZamani());
+    }
+
+    /** Son 24 saat içindeki, henüz dolmamış teslim sürelerini belirtir. */
+    public boolean suresiYaklastiMi(LocalDateTime simdi) {
+        return !suresiDolduMu(simdi) && !getSonTeslimZamani().isAfter(simdi.plusHours(24));
     }
 
     @Override
