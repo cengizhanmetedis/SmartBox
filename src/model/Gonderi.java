@@ -13,7 +13,9 @@ public abstract class Gonderi {
     private static final int METIN_SINIRI = 80;
 
     private final String takipNo;
-    private final Durum durum;
+    private Durum durum;
+    private String noktaNo;
+    private TeslimatKaydi teslimatKaydi;
     private String alici;
     private String aliciHesabi;
     private String firma;
@@ -103,6 +105,43 @@ public abstract class Gonderi {
     /** Gönderinin durumunu döndürür. */
     public Durum getDurum() { return durum; }
 
+    /** Seçilen teslimat noktasını döndürür. */
+    public String getNoktaNo() { return noktaNo; }
+
+    /** Dolaba yerleştirme kaydını döndürür. */
+    public TeslimatKaydi getTeslimatKaydi() { return teslimatKaydi; }
+
+    /** Kayıtlı gönderiye teslimat noktası seçer. */
+    public void noktaSec(String noktaNo) {
+        if (durum != Durum.KAYITLI) {
+            throw new GecersizKargoException("Sadece kayitli gonderiye nokta secilebilir.");
+        }
+        if (noktaNo == null || noktaNo.isBlank()) {
+            throw new GecersizKargoException("Teslimat noktasi bos olamaz.");
+        }
+        this.noktaNo = noktaNo.strip().toUpperCase(Locale.ROOT);
+        this.durum = Durum.NOKTA_SECILDI;
+    }
+
+    /** Başarılı dolap atamasını gönderiye işler. */
+    public void dolabaYerlestir(TeslimatKaydi kayit) {
+        if (durum != Durum.NOKTA_SECILDI) {
+            throw new GecersizKargoException("Once teslimat noktasi secilmelidir.");
+        }
+        if (kayit == null) {
+            throw new GecersizKargoException("Teslimat kaydi bos olamaz.");
+        }
+        if (!takipNo.equals(kayit.getTakipNo())) {
+            throw new GecersizKargoException("Takip numaralari eslesmiyor.");
+        }
+        if (!noktaNo.equals(kayit.getNoktaNo())) {
+            throw new GecersizKargoException("Teslimat noktasi eslesmiyor.");
+        }
+        this.teslimatKaydi = kayit;
+        this.durum = Durum.YERLESTIRILDI;
+    }
+
+
     /** Alıcının adını döndürür. */
     public String getAlici() { return alici; }
 
@@ -133,7 +172,15 @@ public abstract class Gonderi {
     /** Gönderinin sorgu ekranında gösterilen alanlarını birleştirir. */
     @Override
     public String toString() {
-        return String.join(" | ", takipNo, alici, aliciHesabi, firma,
+        String bilgi = String.join(" | ", takipNo, alici, aliciHesabi, firma,
                 getTur().name(), boyut.name(), durum.name());
+        if (noktaNo != null) {
+            bilgi += " | Nokta: " + noktaNo;
+        }
+        if (teslimatKaydi != null) {
+            bilgi += " | Dolap: " + teslimatKaydi.getDolapNo();
+            bilgi += " | Yerlestirme zamani: " + teslimatKaydi.getYerlestirmeZamani();
+        }
+        return bilgi;
     }
 }
