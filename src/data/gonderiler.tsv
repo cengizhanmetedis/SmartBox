@@ -1,0 +1,6 @@
+takipNo	alici	aliciHesabi	firma	tur	boyut	durum	noktaNo	dolapNo	yerlestirmeZamani	kuryeKodu	teslimKodu	telefon	misafir	gecmis
+OO5LNLB3VG	CMD	cmd	A	PAKET	ORTA	KAYITLI							false	
+VA1UBG7A4K	Mehmetcan Görgün	abc	F	PAKET	ORTA	TESLIM_EDILDI	Kızılay-1	Kızılay-1-O1	2026-12-23T13:18:01.627848500	K-7B8X3KSKGM			false	
+IE3VPYUW6S	ahmet		a	EVRAK	BUYUK	KAYITLI							false	2026-12-23T14:07:27.156428900 | Kayıt oluşturuldu
+DEKBP3R6SG	ahmet		a	HASSAS_PAKET	KUCUK	KAYITLI							false	2026-12-23T14:49:46.589685 | Kayıt oluşturuldu
+FMQ6BGWD9E	Misafir		Henüz firma atanmadı	PAKET	KUCUK	TALEP_OLUSTURULDU						+905306005953	true	2026-12-23T14:52:19.114543600 | Kayıt oluşturuldu;2026-12-23T14:52:19.114543600 | Telefon doğrulandı;2026-12-23T14:52:19.114543600 | Misafir teslimat referansı oluşturuldu
