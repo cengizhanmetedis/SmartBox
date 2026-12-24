@@ -10,6 +10,7 @@ final class KonsolMenu {
     private final DagitimMerkeziKonsolu dagitim;
     private final KuryeKonsolu kurye;
     private final KargomatKonsolu kargomat;
+    private final AliciKonsolu alici;
 
     /** Bütün ekranlar aynı klavye girdisini ve gönderi yönetim hizmetini kullanır. */
     KonsolMenu(KargoYonetimi kargoYonetimi, Scanner tarayici) {
@@ -18,6 +19,7 @@ final class KonsolMenu {
         dagitim = new DagitimMerkeziKonsolu(kargoYonetimi, girdi);
         kurye = new KuryeKonsolu(kargoYonetimi, girdi);
         kargomat = new KargomatKonsolu(kargoYonetimi, girdi);
+        alici = new AliciKonsolu(kargoYonetimi, girdi);
     }
 
     /** Program kapanana kadar ana ekrana dönülebilir. */
@@ -31,7 +33,8 @@ final class KonsolMenu {
                     "Takip numarasıyla sorgula",
                     "Dolap panellerini göster",
                     "Gruba uygun gönderileri listele",
-                    "Kurye grubunu listele"
+                    "Kurye grubunu listele",
+                    "Alıcı konsolu"
             }, secim -> {
                 switch (secim) {
                     case 1 -> yonetim.calistir();
@@ -42,6 +45,7 @@ final class KonsolMenu {
                     case 6 -> kargomat.panelleriGoster();
                     case 7 -> dagitim.grubaUygunlariListele();
                     case 8 -> kurye.grupListele();
+                    case 9 -> alici.calistir();
                     default -> throw new IllegalStateException("Beklenmeyen ana menü seçimi.");
                 }
             });

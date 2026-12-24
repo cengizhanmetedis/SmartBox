@@ -3,6 +3,7 @@ package service;
 import exception.GecersizKargoException;
 import exception.DolapDoluException;
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,7 +32,7 @@ public final class KargoYonetimi {
 
     /** Uygulama açılırken kalıcı kayıtların okunabildiğini doğrular. */
     public int kayitlariYukle() throws IOException {
-        Map<String, Gonderi> kayitlar = DosyaIslemleri.yukle();
+        Map<String, Gonderi> kayitlar = DosyaIslemleri.teslimKodlariniTamamla();
         dolaplariYukle(kayitlar);
         return kayitlar.size();
     }
@@ -60,6 +61,124 @@ public final class KargoYonetimi {
             gonderi.noktaSec(nokta);
             return gonderi;
         });
+    }
+
+    /** Alıcı hesabının kayıtlı gönderilerde bulunmasını denetler. */
+    public String aliciGirisi(String hesap) throws IOException {
+        String kullanici = Gonderi.aliciHesabiDogrula(hesap);
+        if (aliciGonderileri(kullanici).isEmpty()) {
+            throw new GecersizKargoException("Bu alıcı hesabına ait gönderi bulunamadı.");
+        }
+        return kullanici;
+    }
+
+    /** Yalnızca hesabı tam eşleşen gönderileri listeler. */
+    public List<Gonderi> aliciGonderileri(String hesap) throws IOException {
+        String kullanici = Gonderi.aliciHesabiDogrula(hesap);
+        List<Gonderi> sonuc = new ArrayList<>();
+        for (Gonderi gonderi : DosyaIslemleri.yukle().values()) {
+            if (kullanici.equals(gonderi.getAliciHesabi())) {
+                sonuc.add(gonderi);
+            }
+        }
+        return List.copyOf(sonuc);
+    }
+
+    /** Alıcı, sadece kendi kayıtlı gönderisine nokta seçebilir. */
+    public Gonderi aliciNoktaSec(String hesap, String takipNo, String noktaNo)
+            throws IOException, DolapDoluException {
+        String kullanici = Gonderi.aliciHesabiDogrula(hesap);
+        String nokta = noktaDogrula(noktaNo);
+        return DosyaIslemleri.guncelle(kayitlar -> {
+            Gonderi gonderi = alicininGonderisi(kayitlar, kullanici, takipNo);
+            gonderi.noktaSec(nokta);
+            return gonderi;
+        });
+    }
+
+    /** Sahiplik kontrolünü değişiklikle aynı dosya işlemi içinde yapar. */
+    private Gonderi alicininGonderisi(Map<String, Gonderi> kayitlar,
+                                    String hesap, String takipNo) {
+        Gonderi gonderi = gonderiBul(kayitlar, takipNo);
+        if (!hesap.equals(gonderi.getAliciHesabi())) {
+            throw new GecersizKargoException("Bu gönderi alıcı hesabınıza ait değil.");
+        }
+        return gonderi;
+    }
+
+    /** Yalnızca gönderinin sahibine etkin teslim bilgisini döndürür. */
+    public Gonderi aliciTeslimBilgisi(String hesap, String takipNo) throws IOException {
+        String kullanici = Gonderi.aliciHesabiDogrula(hesap);
+        Gonderi gonderi = alicininGonderisi(DosyaIslemleri.teslimKodlariniTamamla(), kullanici, takipNo);
+        if (gonderi.getDurum() != Durum.YERLESTIRILDI) {
+            throw new GecersizKargoException("Gönderinin etkin teslim kodu yok.");
+        }
+        return gonderi;
+    }
+
+    /** Sahiplik ve teslim kontrollerini kilitli TSV işlemi içinde yapar. */
+    public Gonderi aliciTeslimAl(String hesap, String takipNo, String noktaNo, String kod)
+            throws IOException, DolapDoluException {
+        String kullanici = Gonderi.aliciHesabiDogrula(hesap);
+        String nokta = noktaDogrula(noktaNo);
+        return DosyaIslemleri.guncelle(kayitlar -> {
+            Gonderi gonderi = alicininGonderisi(kayitlar, kullanici, takipNo);
+            gonderi.teslimEt(nokta, kod == null ? "" : kod.strip(), LocalDateTime.now());
+            // Dolaplar yalnızca YERLESTIRILDI kayıtlarından kurulur;
+            // kalıcı durum değişince bölme sonraki okumada boş görünür.
+            return gonderi;
+        });
+    }
+
+    /** Yaklaşan ve dolan süreleri, tek bir güncel veri görüntüsünden listeler. */
+    public void sureleriYazdir() throws IOException {
+        LocalDateTime simdi = LocalDateTime.now();
+        var bicim = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
+        int yaklasan = 0;
+        int dolan = 0;
+        for (Gonderi gonderi : DosyaIslemleri.yukle().values()) {
+            if (gonderi.getDurum() != Durum.YERLESTIRILDI) continue;
+            TeslimatKaydi kayit = gonderi.getTeslimatKaydi();
+            String etiket;
+            if (kayit.suresiDolduMu(simdi)) {
+                etiket = "SÜRESİ DOLMUŞ";
+                dolan++;
+            } else if (kayit.suresiYaklastiMi(simdi)) {
+                etiket = "SÜRESİ YAKLAŞIYOR";
+                yaklasan++;
+            } else {
+                continue;
+            }
+            System.out.println(etiket + " | " + gonderi + " | Son teslim: "
+                    + kayit.getSonTeslimZamani().format(bicim));
+        }
+        System.out.println("Yaklaşan: " + yaklasan + " | Dolan: " + dolan);
+    }
+
+    /** İade denetimi ve kalıcı durum değişikliği aynı kilit altında yapılır. */
+    public Gonderi iadeEt(String takipNo, String noktaNo)
+            throws IOException, DolapDoluException {
+        String nokta = noktaDogrula(noktaNo);
+        return DosyaIslemleri.guncelle(kayitlar -> {
+            Gonderi gonderi = gonderiBul(kayitlar, takipNo);
+            gonderi.iadeEt(nokta, LocalDateTime.now());
+            return gonderi;
+        });
+    }
+
+    /** Tüm durumları ve doluluğu aynı kayıt görüntüsünden hesaplar. */
+    public void durumOzetiYazdir() throws IOException {
+        Map<String, Gonderi> kayitlar = DosyaIslemleri.yukle();
+        var sayilar = new java.util.EnumMap<Durum, Integer>(Durum.class);
+        for (Durum durum : Durum.values()) sayilar.put(durum, 0);
+        for (Gonderi gonderi : kayitlar.values()) {
+            sayilar.merge(gonderi.getDurum(), 1, Integer::sum);
+        }
+        System.out.println("\nGönderi durum özeti | Toplam: " + kayitlar.size());
+        for (Durum durum : Durum.values()) {
+            System.out.println(durum + ": " + sayilar.get(durum));
+        }
+        dolaplariYukle(kayitlar).panelleriYazdir();
     }
 
     /** Seçilmiş noktada en küçük uygun boş bölmeyi ayırır ve kaydı günceller. */

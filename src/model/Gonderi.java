@@ -2,6 +2,7 @@ package model;
 
 import exception.GecersizKargoException;
 import java.util.Locale;
+import java.time.LocalDateTime;
 import java.util.regex.Pattern;
 
 /** Paket ve evrak kayıtlarının ortak kimliğini ve doğrulamalarını taşır. */
@@ -17,6 +18,7 @@ public abstract class Gonderi implements Comparable<Gonderi> {
     private String noktaNo;
     private String kuryeKodu;
     private TeslimatKaydi teslimatKaydi;
+    private String teslimKodu;
     private String alici;
     private String aliciHesabi;
     private String firma;
@@ -162,6 +164,67 @@ public abstract class Gonderi implements Comparable<Gonderi> {
         this.durum = Durum.YERLESTIRILDI;
     }
 
+
+    /** Teslim kodu genel sorgu çıktısına eklenmez. */
+    public String getTeslimKodu() { return teslimKodu; }
+
+    /** Yeni atamadan veya eski kayıtların geçişinden sonra bir kez kod tanımlar. */
+    public void teslimKoduAta(String kod) {
+        if (durum != Durum.YERLESTIRILDI || teslimKodu != null
+                || kod == null || !kod.matches("[0-9]{6}")) {
+            throw new GecersizKargoException("Teslim kodu atanamaz.");
+        }
+        teslimKodu = kod;
+    }
+
+    /** Doğru nokta, süre ve kod denetiminden sonra teslimi tamamlar. */
+    public void teslimEt(String nokta, String kod, LocalDateTime simdi) {
+        if (durum != Durum.YERLESTIRILDI) {
+            throw new GecersizKargoException("Gönderi teslim alınabilir durumda değil.");
+        }
+        if (!noktaNo.equals(nokta)) {
+            throw new GecersizKargoException("Yanlış teslimat noktası.");
+        }
+        if (teslimatKaydi.suresiDolduMu(simdi)) {
+            throw new GecersizKargoException("Teslim süresi dolmuş.");
+        }
+        if (teslimKodu == null || !teslimKodu.equals(kod)) {
+            throw new GecersizKargoException("Yanlış teslim kodu.");
+        }
+        teslimKodu = null;
+        durum = Durum.TESLIM_EDILDI;
+    }
+
+    /** Dosyadan tamamlanmış teslim durumunu geri yükler; kod yeniden etkinleşmez. */
+    public void teslimDurumunuYukle() {
+        if (durum != Durum.YERLESTIRILDI || teslimKodu != null) {
+            throw new GecersizKargoException("Teslim durumu geri yüklenemedi.");
+        }
+        durum = Durum.TESLIM_EDILDI;
+    }
+
+    /** Süresi dolmuş gönderiyi görevli işlemiyle iade eder. */
+    public void iadeEt(String nokta, LocalDateTime simdi) {
+        if (durum != Durum.YERLESTIRILDI) {
+            throw new GecersizKargoException("Gönderi iade edilebilir durumda değil.");
+        }
+        if (!noktaNo.equals(nokta)) {
+            throw new GecersizKargoException("Yanlış teslimat noktası.");
+        }
+        if (!teslimatKaydi.suresiDolduMu(simdi)) {
+            throw new GecersizKargoException("Teslim süresi henüz dolmadı.");
+        }
+        teslimKodu = null;
+        durum = Durum.IADE_EDILDI;
+    }
+
+    /** Kalıcı iade kaydını geri yükler; eski teslim kodunu etkinleştirmez. */
+    public void iadeDurumunuYukle() {
+        if (durum != Durum.YERLESTIRILDI || teslimKodu != null) {
+            throw new GecersizKargoException("İade durumu geri yüklenemedi.");
+        }
+        durum = Durum.IADE_EDILDI;
+    }
 
     /** Alıcının adını döndürür. */
     public String getAlici() { return alici; }

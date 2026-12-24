@@ -24,7 +24,9 @@ final class YonetimKonsolu {
     void calistir() {
         girdi.menu("Gönderi yönetimi konsolu", "Ana konsola dön", new String[] {
                 "Gönderi kaydet", "Takip numarasıyla sorgula", "Teslimat noktası seç",
-                "Ara, filtrele ve sırala", "Gönderiyi düzelt", "Gönderiyi sil"
+                "Ara, filtrele ve sırala", "Gönderiyi düzelt", "Gönderiyi sil",
+                "Yaklaşan ve dolan teslim süreleri", "Süresi dolan gönderiyi iade et",
+                "Durum ve doluluk özeti"
         }, secim -> {
             switch (secim) {
                 case 1 -> kaydet();
@@ -33,6 +35,9 @@ final class YonetimKonsolu {
                 case 4 -> yonetimdeAra();
                 case 5 -> duzelt();
                 case 6 -> sil();
+                case 7 -> kargoYonetimi.sureleriYazdir();
+                case 8 -> iadeEt();
+                case 9 -> kargoYonetimi.durumOzetiYazdir();
                 default -> throw new IllegalStateException("Beklenmeyen yönetim menüsü seçimi.");
             }
         });
@@ -151,6 +156,18 @@ final class YonetimKonsolu {
         if (gonderi.getDurum() != Durum.KAYITLI) {
             throw new GecersizKargoException("Yalnızca KAYITLI gönderiler düzeltilebilir veya silinebilir.");
         }
+    }
+
+    /** Görevli, doğru noktada iade işlemini onaylar. */
+    private void iadeEt() throws IOException, DolapDoluException {
+        String takip = girdi.kayitSatiriOku("Takip numarası");
+        String nokta = girdi.kayitSatiriOku("Kargomat noktası (N1/N2)");
+        System.out.println(kargoYonetimi.sorgula(takip));
+        if (girdi.sayiOku("Onay (1 İade et, 0 Vazgeç)", 0, 1, girdi::kayitSatiriOku) == 0) {
+            throw new KonsolGirdisi.IslemIptal();
+        }
+        System.out.println(kargoYonetimi.iadeEt(takip, nokta));
+        System.out.println("Gönderi iade edildi. Dolap boşaltıldı.");
     }
 
     /** Onay bekleyen gönderi bilgilerini taşır. */
