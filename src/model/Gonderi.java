@@ -2,10 +2,11 @@ package model;
 
 import exception.GecersizKargoException;
 import java.util.Locale;
+import java.time.LocalDateTime;
 import java.util.regex.Pattern;
 
 /** Paket ve evrak kayıtlarının ortak kimliğini ve doğrulamalarını taşır. */
-public abstract class Gonderi {
+public abstract class Gonderi implements Comparable<Gonderi> {
     private static final Pattern TAKIP_BICIMI =
             Pattern.compile("(?=[a-z0-9]*[a-z])(?=[a-z0-9]*[0-9])[a-z0-9]{10}",
                     Pattern.CASE_INSENSITIVE);
@@ -15,7 +16,9 @@ public abstract class Gonderi {
     private final String takipNo;
     private Durum durum;
     private String noktaNo;
+    private String kuryeKodu;
     private TeslimatKaydi teslimatKaydi;
+    private String teslimKodu;
     private String alici;
     private String aliciHesabi;
     private String firma;
@@ -108,6 +111,26 @@ public abstract class Gonderi {
     /** Seçilen teslimat noktasını döndürür. */
     public String getNoktaNo() { return noktaNo; }
 
+    /** Gönderinin bağlı olduğu kurye grubunun kodunu döndürür. */
+    public String getKuryeKodu() { return kuryeKodu; }
+
+    /** Noktası seçilmiş gönderiyi bir kez kurye grubuna bağlar. */
+    public void kuryeGrubunaEkle(String kod) {
+        if (durum != Durum.NOKTA_SECILDI || kuryeKodu != null) {
+            throw new GecersizKargoException("Yalnızca noktası seçilmiş ve grubu olmayan gönderi eklenebilir.");
+        }
+        kuryeKodu = kuryeKoduDogrula(kod);
+    }
+
+    /** Kurye kodunu kayıtta ve sorguda aynı biçime getirir. */
+    public static String kuryeKoduDogrula(String kod) {
+        String temiz = kod == null ? "" : kod.strip().toUpperCase(Locale.ROOT);
+        if (!temiz.matches("K-[A-Z0-9]{10}")) {
+            throw new GecersizKargoException("Geçersiz kurye kodu. Örnek biçim K-ABCDEF1234.");
+        }
+        return temiz;
+    }
+
     /** Dolaba yerleştirme kaydını döndürür. */
     public TeslimatKaydi getTeslimatKaydi() { return teslimatKaydi; }
 
@@ -142,6 +165,67 @@ public abstract class Gonderi {
     }
 
 
+    /** Teslim kodu genel sorgu çıktısına eklenmez. */
+    public String getTeslimKodu() { return teslimKodu; }
+
+    /** Yeni atamadan veya eski kayıtların geçişinden sonra bir kez kod tanımlar. */
+    public void teslimKoduAta(String kod) {
+        if (durum != Durum.YERLESTIRILDI || teslimKodu != null
+                || kod == null || !kod.matches("[0-9]{6}")) {
+            throw new GecersizKargoException("Teslim kodu atanamaz.");
+        }
+        teslimKodu = kod;
+    }
+
+    /** Doğru nokta, süre ve kod denetiminden sonra teslimi tamamlar. */
+    public void teslimEt(String nokta, String kod, LocalDateTime simdi) {
+        if (durum != Durum.YERLESTIRILDI) {
+            throw new GecersizKargoException("Gönderi teslim alınabilir durumda değil.");
+        }
+        if (!noktaNo.equals(nokta)) {
+            throw new GecersizKargoException("Yanlış teslimat noktası.");
+        }
+        if (teslimatKaydi.suresiDolduMu(simdi)) {
+            throw new GecersizKargoException("Teslim süresi dolmuş.");
+        }
+        if (teslimKodu == null || !teslimKodu.equals(kod)) {
+            throw new GecersizKargoException("Yanlış teslim kodu.");
+        }
+        teslimKodu = null;
+        durum = Durum.TESLIM_EDILDI;
+    }
+
+    /** Dosyadan tamamlanmış teslim durumunu geri yükler; kod yeniden etkinleşmez. */
+    public void teslimDurumunuYukle() {
+        if (durum != Durum.YERLESTIRILDI || teslimKodu != null) {
+            throw new GecersizKargoException("Teslim durumu geri yüklenemedi.");
+        }
+        durum = Durum.TESLIM_EDILDI;
+    }
+
+    /** Süresi dolmuş gönderiyi görevli işlemiyle iade eder. */
+    public void iadeEt(String nokta, LocalDateTime simdi) {
+        if (durum != Durum.YERLESTIRILDI) {
+            throw new GecersizKargoException("Gönderi iade edilebilir durumda değil.");
+        }
+        if (!noktaNo.equals(nokta)) {
+            throw new GecersizKargoException("Yanlış teslimat noktası.");
+        }
+        if (!teslimatKaydi.suresiDolduMu(simdi)) {
+            throw new GecersizKargoException("Teslim süresi henüz dolmadı.");
+        }
+        teslimKodu = null;
+        durum = Durum.IADE_EDILDI;
+    }
+
+    /** Kalıcı iade kaydını geri yükler; eski teslim kodunu etkinleştirmez. */
+    public void iadeDurumunuYukle() {
+        if (durum != Durum.YERLESTIRILDI || teslimKodu != null) {
+            throw new GecersizKargoException("İade durumu geri yüklenemedi.");
+        }
+        durum = Durum.IADE_EDILDI;
+    }
+
     /** Alıcının adını döndürür. */
     public String getAlici() { return alici; }
 
@@ -156,6 +240,12 @@ public abstract class Gonderi {
 
     /** Alt sınıfın gönderi türünü döndürür. */
     public abstract GonderiTuru getTur();
+
+    /** Doğal sıralamada takip numarasını kullanır. */
+    @Override
+    public final int compareTo(Gonderi diger) {
+        return takipNo.compareTo(diger.takipNo);
+    }
 
     /** Takip numarası eşleşen kayıtları aynı gönderi sayar. */
     @Override
@@ -176,6 +266,9 @@ public abstract class Gonderi {
                 getTur().name(), boyut.name(), durum.name());
         if (noktaNo != null) {
             bilgi += " | Nokta: " + noktaNo;
+        }
+        if (kuryeKodu != null) {
+            bilgi += " | Kurye: " + kuryeKodu;
         }
         if (teslimatKaydi != null) {
             bilgi += " | Dolap: " + teslimatKaydi.getDolapNo();
