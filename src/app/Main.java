@@ -5,17 +5,25 @@ import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
 import service.KargoYonetimi;
 
-/** SmartBox kayıt prototipinin giriş noktası. */
+/**
+ * SmartBox konsol uygulamasının giriş noktası.
+ */
 public final class Main {
-    /** Giriş sınıfından nesne oluşturulmaz. */
+    /**
+     * Uygulama statik main metoduyla başladığından Main sınıfının yapıcısı dışarıya kapalıdır.
+     */
     private Main() { }
 
-    /** TSV kayıtlarını yükler ve menüyü açar. */
+    /**
+     * TSV kayıtlarını yükler ve menüyü açar.
+     */
     public static void main(String[] args) {
-        KargoYonetimi kargoYonetimi = new KargoYonetimi();
+        KargoYonetimi kargoYonetimi = KargoYonetimi.getInstance();
         try (Scanner girdi = new Scanner(System.in, StandardCharsets.UTF_8)) {
-            int kayitSayisi = kargoYonetimi.kayitlariYukle();
-            System.out.println("SmartBox | Gönderi kaydı");
+            long kayitSayisi = kargoYonetimi.kayitlariYukle();
+            System.out.println("SmartBox | Gönderi ve dağıtım yönetimi");
+            System.out.println("Demo SMS modu: gerçek SMS gönderilmez. Görevli kodları yapılandırılabilir.");
+            System.out.println("Her menüde 0 geri/çıkış; işlemlerde :iptal komutu kullanılabilir.");
             System.out.println("Yüklenen kayıt sayısı > " + kayitSayisi);
             new KonsolMenu(kargoYonetimi, girdi).calistir();
         } catch (IOException hata) {
