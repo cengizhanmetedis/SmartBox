@@ -3,34 +3,52 @@ package app;
 import java.io.IOException;
 import service.KargoYonetimi;
 
-/** Kuryenin grup koduyla gerçekleştirdiği sorguları sunar. */
+/**
+ * Kurye yalnız kendi grup kodu ile açılan oturuma erişir.
+ */
 final class KuryeKonsolu {
     private final KargoYonetimi kargoYonetimi;
     private final KonsolGirdisi girdi;
 
-    /** Kurye sorguları için ortak hizmeti ve konsol girdisini alır. */
-    KuryeKonsolu(KargoYonetimi kargoYonetimi, KonsolGirdisi girdi) {
-        this.kargoYonetimi = kargoYonetimi;
-        this.girdi = girdi;
+    /**
+     * Kurye grubunun sorgulanması için ortak kargo hizmetini ve konsol girdisini alır.
+     */
+    KuryeKonsolu(KargoYonetimi kargoYonetimi,KonsolGirdisi girdi) {
+        this.kargoYonetimi=kargoYonetimi;this.girdi=girdi;
     }
 
-    /** Kullanıcı ana konsola dönene kadar kurye sorgularını sunar. */
-    void calistir() {
-        girdi.menu("Kurye konsolu", "Ana konsola dön", new String[] {
-                "Grup gönderilerini listele", "Grupta takip numarasıyla sorgula"
-        }, secim -> {
-            switch (secim) {
-                case 1 -> grupListele();
-                case 2 -> System.out.println(kargoYonetimi.gruptaSorgula(
-                        girdi.satirOku("Kurye kodu"), girdi.satirOku("Takip numarası")));
-                default -> throw new IllegalStateException("Beklenmeyen kurye menüsü seçimi.");
-            }
+    /**
+     * Grup kodu oturum boyunca sabittir.
+     */
+    void calistir() throws IOException {
+        String kod=girdi.kayitSatiriOku("Kurye grup kodu");
+        kargoYonetimi.grupListele(kod);
+        girdi.menu("Kurye | "+kod,"Oturumu kapat",new String[]{"Öncelik sırasıyla gönderiler","Listeden gönderi seç","İstasyonlara göre bekleyen teslimatlar"}, secim -> {
+            if(secim==1) girdi.operasyonListeYaz(kargoYonetimi.grupListele(kod));
+            else if (secim==2) System.out.println(girdi.gonderiSec(kargoYonetimi.grupListele(kod)).operasyonOzeti());
+            else istasyonlaraGoreListele(kod);
         });
     }
 
-    /** Kodla eşleşen grubun gönderilerini gösterir. */
+    /**
+     * Grubun henüz teslim edilmemiş istasyon duraklarını ve gönderilerini gösterir.
+     */
+    private void istasyonlaraGoreListele(String kod) throws IOException {
+        var bekleyen = kargoYonetimi.grupListele(kod).stream()
+                .filter(g -> g.getDurum() == model.Durum.NOKTA_SECILDI).toList();
+        if (bekleyen.isEmpty()) System.out.println("Bekleyen istasyon teslimatı yok.");
+        for (model.Istasyon i : model.Istasyon.tumu()) {
+            var liste = bekleyen.stream().filter(g -> i.getNoktaNo().equals(g.getNoktaNo())).toList();
+            if (liste.isEmpty()) continue;
+            System.out.println(i.getNoktaNo() + " | " + liste.size() + " gönderi");
+            girdi.operasyonListeYaz(liste);
+        }
+    }
+
+    /**
+     * Ana menü kısayolu da grup kodu gerektirir.
+     */
     void grupListele() throws IOException {
-        girdi.listeYaz(kargoYonetimi.grupListele(girdi.satirOku("Kurye kodu")));
+        girdi.operasyonListeYaz(kargoYonetimi.grupListele(girdi.kayitSatiriOku("Kurye kodu")));
     }
 }
-

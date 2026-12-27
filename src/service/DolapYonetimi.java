@@ -2,6 +2,7 @@ package service;
 
 import exception.DolapDoluException;
 import model.Boyut;
+import model.Istasyon;
 import model.Dolap;
 import model.Gonderi;
 import model.TeslimatKaydi;
@@ -9,29 +10,37 @@ import model.TeslimatNoktasi;
 
 import java.util.List;
 
-/** Teslimat noktalarını ve dolap atamalarını yönetir. */
+/**
+ * Teslimat noktalarını ve dolap atamalarını yönetir.
+ */
 class DolapYonetimi {
 
     private final List<TeslimatNoktasi> noktalar;
 
+    /**
+     * 12 bölgenin 24 bağımsız teslimat istasyonunu boş dolaplarla oluşturur.
+     */
     public DolapYonetimi() {
-        noktalar = List.of(
-                new TeslimatNoktasi("N1"),
-                new TeslimatNoktasi("N2")
-        );
+        noktalar = Istasyon.tumu().stream()
+                .map(i -> new TeslimatNoktasi(i.getNoktaNo())).toList();
     }
 
+    /**
+     * Mevcut teslimat noktalarının değiştirilemez listesini verir.
+     */
     public List<TeslimatNoktasi> getNoktalar() {
         return noktalar;
     }
 
-    /** Numara ile teslimat noktası bulur. */
+    /**
+     * Numara ile teslimat noktası bulur.
+     */
     public TeslimatNoktasi noktaBul(String noktaNo) {
 
+        String kimlik = Istasyon.dogrula(noktaNo);
         for (TeslimatNoktasi nokta : noktalar) {
 
-            if (nokta.getNoktaNo()
-                    .equalsIgnoreCase(noktaNo)) {
+            if (nokta.getNoktaNo().equals(kimlik)) {
 
                 return nokta;
             }
@@ -41,7 +50,9 @@ class DolapYonetimi {
                 "Teslimat noktasi bulunamadi: " + noktaNo);
     }
 
-    /** Dolap boyutlarını kapasite sırasına dönüştürür. */
+    /**
+     * Dolap boyutlarını kapasite sırasına dönüştürür.
+     */
     private int boyutDegeri(Boyut boyut) {
 
         return switch (boyut) {
@@ -51,7 +62,9 @@ class DolapYonetimi {
         };
     }
 
-    /** En küçük uygun boş dolabı bulur. */
+    /**
+     * En küçük uygun boş dolabı bulur.
+     */
     public Dolap uygunDolapBul(String noktaNo,
                                Boyut kargoBoyutu)
             throws DolapDoluException {
@@ -92,7 +105,9 @@ class DolapYonetimi {
         return enUygun;
     }
 
-    /** Gönderiyi uygun boş dolaba yerleştirir. */
+    /**
+     * Gönderiyi uygun boş dolaba yerleştirir.
+     */
     public TeslimatKaydi yerlestir(String takipNo,
                                    String noktaNo,
                                    Boyut kargoBoyutu)
@@ -125,7 +140,9 @@ class DolapYonetimi {
         return kayit;
     }
 
-    /** Tüm teslimat ağının doluluk yüzdesini verir. */
+    /**
+     * Tüm teslimat ağının doluluk yüzdesini verir.
+     */
     public double doluluk() {
 
         int dolu = 0;
@@ -139,20 +156,36 @@ class DolapYonetimi {
         return (double) dolu / toplam * 100;
     }
 
-    /** Belirli teslimat noktasının doluluk yüzdesi. */
+    /**
+     * Belirli teslimat noktasının doluluk yüzdesi.
+     */
     public float doluluk(String noktaNo) {
         return noktaBul(noktaNo).doluluk();
     }
 
-    /** Bütün teslimat noktalarının panelini gösterir. */
+    /**
+     * Bütün teslimat noktalarının panelini gösterir.
+     */
     public void panelleriYazdir() {
 
+        float enYuksek = -1;
+        List<String> enYogun = new java.util.ArrayList<>();
         for (TeslimatNoktasi nokta : noktalar) {
             nokta.panelYazdir();
+            // Aynı isimli tek nokta doluluk metodu ağ raporundaki her istasyon için çağrılır.
+            float oran = doluluk(nokta.getNoktaNo());
+            if (oran > enYuksek) {
+                enYogun.clear();
+                enYuksek = oran;
+            }
+            if (oran == enYuksek) {
+                enYogun.add(nokta.getNoktaNo());
+            }
         }
-
         System.out.printf(
                 "%nAg dolulugu: %%%.2f%n",
                 doluluk());
+        System.out.printf("En yüksek nokta doluluğu: %s (%%%.2f)%n",
+                String.join(", ", enYogun), enYuksek);
     }
 }
