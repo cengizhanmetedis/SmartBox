@@ -3,6 +3,7 @@ package util;
 import exception.GecersizKargoException;
 import exception.DolapDoluException;
 import java.io.BufferedWriter;
+import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -14,47 +15,60 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Scanner;
 import java.security.SecureRandom;
 import java.util.Locale;
 import java.util.function.Function;
 import model.Boyut;
+import model.Istasyon;
 import model.Durum;
 import model.Gonderi;
 import model.GonderiTuru;
 import model.TeslimatKaydi;
+import repository.GenericDepo;
 
-/** Gönderi kayıtlarını UTF-8 TSV dosyasına okur ve yazar. */
+/**
+ * Gönderi kayıtlarını UTF-8 TSV dosyasına okur ve yazar.
+ */
 public final class DosyaIslemleri {
-    private static final Path DOSYA = Path.of("data", "gonderiler.tsv");
+    private static final Path DOSYA = Path.of("data" + File.separator + "gonderiler.tsv");
     private static final String ESKI_BASLIK = "takipNo\talici\taliciHesabi\tfirma\ttur\tboyut\tdurum";
     private static final String DOLAP_BASLIGI = ESKI_BASLIK + "\tnoktaNo\tdolapNo\tyerlestirmeZamani";
     private static final String KURYE_BASLIGI = DOLAP_BASLIGI + "\tkuryeKodu";
-    private static final String BASLIK = KURYE_BASLIGI + "\tteslimKodu";
+    private static final String TESLIM_BASLIGI = KURYE_BASLIGI + "\tteslimKodu";
+    private static final String DOGRULAMA_BASLIGI = TESLIM_BASLIGI + "\ttelefon\tmisafir\tgecmis";
+    private static final String BASLIK = DOGRULAMA_BASLIGI + "\tkayitTelefonu";
     private static final int ESKI_ALAN_SAYISI = 7;
     private static final int DOLAP_ALAN_SAYISI = 10;
     private static final int KURYE_ALAN_SAYISI = 11;
-    private static final int ALAN_SAYISI = 12;
+    private static final int TESLIM_ALAN_SAYISI = 12;
+    private static final int DOGRULAMA_ALAN_SAYISI = 15;
+    private static final int ALAN_SAYISI = 16;
     private static final SecureRandom RASTGELE = new SecureRandom();
 
-    /** Dosya işlemleri için nesne oluşturulmaz. */
+    /**
+     * Dosya işlemleri için nesne oluşturulmaz.
+     */
     private DosyaIslemleri() { }
 
-    /** Veri dosyası henüz oluşmadıysa boş bir kayıt listesi döndürür. */
+    /**
+     * Veri dosyası henüz oluşmadıysa boş bir kayıt listesi döndürür.
+     */
     public static Map<String, Gonderi> yukle() throws IOException {
         return kilitli(DosyaIslemleri::oku);
     }
 
-    /** Açık dosya tanıtıcısının TSV değiştirilirken kalmaması için kilit altında okur. */
+    /**
+     * Açık dosya tanıtıcısının TSV değiştirilirken kalmaması için kilit altında okur.
+     */
     private static Map<String, Gonderi> oku() throws IOException {
-        Map<String, Gonderi> kayitlar = new LinkedHashMap<>();
+        GenericDepo<Gonderi> depo = new GenericDepo<>();
         if (Files.notExists(DOSYA)) {
-            return kayitlar;
+            return depo.kopya();
         }
 
-        try (Scanner okuyucu = new Scanner(DOSYA, StandardCharsets.UTF_8)) {
+        try (Scanner okuyucu = new Scanner(DOSYA.toFile(), StandardCharsets.UTF_8)) {
             if (!okuyucu.hasNextLine()) {
                 throw new IOException("Gönderi dosyasının başlığı eksik.");
             }
@@ -63,6 +77,8 @@ public final class DosyaIslemleri {
                 case ESKI_BASLIK -> ESKI_ALAN_SAYISI;
                 case DOLAP_BASLIGI -> DOLAP_ALAN_SAYISI;
                 case KURYE_BASLIGI -> KURYE_ALAN_SAYISI;
+                case TESLIM_BASLIGI -> TESLIM_ALAN_SAYISI;
+                case DOGRULAMA_BASLIGI -> DOGRULAMA_ALAN_SAYISI;
                 case BASLIK -> ALAN_SAYISI;
                 default -> throw new IOException("Gönderi dosyasının başlığı geçersiz.");
             };
@@ -70,7 +86,7 @@ public final class DosyaIslemleri {
             while (okuyucu.hasNextLine()) {
                 satirNo++;
                 Gonderi gonderi = satirOku(okuyucu.nextLine(), satirNo, alanSayisi);
-                if (kayitlar.putIfAbsent(gonderi.getTakipNo(), gonderi) != null) {
+                if (!depo.ekle(gonderi)) {
                     throw new IOException(satirNo + ". satırda tekrarlanan takip numarası var.");
                 }
             }
@@ -78,10 +94,12 @@ public final class DosyaIslemleri {
                 throw okuyucu.ioException();
             }
         }
-        return kayitlar;
+        return depo.kopya();
     }
 
-    /** Bir TSV satırını modele çevirir ve hatada satır numarasını bildirir. */
+    /**
+     * Bir TSV satırını modele çevirir ve hatada satır numarasını bildirir.
+     */
     private static Gonderi satirOku(String satir, int satirNo, int alanSayisi)
             throws IOException {
         String[] alan = satir.split("\t", -1);
@@ -95,14 +113,26 @@ public final class DosyaIslemleri {
             Durum durum = Durum.valueOf(alan[6]);
             String nokta = alanSayisi >= DOLAP_ALAN_SAYISI ? alan[7] : "";
             String dolap = alanSayisi >= DOLAP_ALAN_SAYISI ? alan[8] : "";
+            if (!nokta.isEmpty()) nokta = Istasyon.dogrula(nokta);
+            if (!dolap.isEmpty()) dolap = Istasyon.dolapDogrula(nokta, dolap);
             String zaman = alanSayisi >= DOLAP_ALAN_SAYISI ? alan[9] : "";
             String kuryeKodu = alanSayisi >= KURYE_ALAN_SAYISI ? alan[10] : "";
-            String teslimKodu = alanSayisi == ALAN_SAYISI ? alan[11] : "";
+            String teslimKodu = alanSayisi >= TESLIM_ALAN_SAYISI ? alan[11] : "";
+            String telefon = alanSayisi >= DOGRULAMA_ALAN_SAYISI ? alan[12] : "";
+            String kayitTelefonu = alanSayisi == ALAN_SAYISI ? alan[15] : "";
+            boolean misafir = alanSayisi >= DOGRULAMA_ALAN_SAYISI && "true".equals(alan[13]);
+            if (alanSayisi >= DOGRULAMA_ALAN_SAYISI && !"true".equals(alan[13]) && !"false".equals(alan[13]))
+                throw new IllegalArgumentException("Misafir alanı geçersiz.");
             if (durum != Durum.YERLESTIRILDI && !teslimKodu.isEmpty()) {
                 throw new IllegalArgumentException("Etkin olmayan teslim kodu.");
             }
 
             switch (durum) {
+                case TALEP_OLUSTURULDU -> {
+                    if (telefon.isEmpty() || !dolap.isEmpty() || !zaman.isEmpty() || !kuryeKodu.isEmpty())
+                        throw new IllegalArgumentException("Misafir talebi geçersiz.");
+                    gonderi.misafirTalebiOlustur(telefon, nokta);
+                }
                 case KAYITLI -> {
                     if (!nokta.isEmpty() || !dolap.isEmpty() || !zaman.isEmpty() || !kuryeKodu.isEmpty()) {
                         throw new IllegalArgumentException("Kayıtlı gönderide teslimat bilgisi olamaz.");
@@ -118,15 +148,12 @@ public final class DosyaIslemleri {
                 }
                 case YERLESTIRILDI, TESLIM_EDILDI, IADE_EDILDI -> {
                     noktaDogrula(nokta);
-                    if (!dolap.matches(nokta + "-[KOB][1-3]")) {
-                        throw new IllegalArgumentException("Dolap numarası geçersiz.");
-                    }
                     gonderi.noktaSec(nokta);
                     kuryeBagla(gonderi, kuryeKodu);
                     gonderi.dolabaYerlestir(new TeslimatKaydi(gonderi.getTakipNo(),
                             nokta, dolap, LocalDateTime.parse(zaman)));
                     if (durum == Durum.TESLIM_EDILDI || durum == Durum.IADE_EDILDI) {
-                        if (alanSayisi != ALAN_SAYISI) {
+                        if (alanSayisi < TESLIM_ALAN_SAYISI) {
                             throw new IllegalArgumentException("Tamamlanmış teslim veya iade eski biçimde bulunamaz.");
                         }
                         if (durum == Durum.TESLIM_EDILDI) {
@@ -136,18 +163,27 @@ public final class DosyaIslemleri {
                         }
                     } else if (!teslimKodu.isEmpty()) {
                         gonderi.teslimKoduAta(teslimKodu);
-                    } else if (alanSayisi == ALAN_SAYISI) {
+                    } else if (alanSayisi >= TESLIM_ALAN_SAYISI) {
                         throw new IllegalArgumentException("Teslim kodu eksik.");
                     }
                 }
             }
+            gonderi.telefonBilgisiniYukle(telefon, misafir);
+            gonderi.kayitTelefonunuYukle(kayitTelefonu);
+            if (misafir && durum != Durum.TESLIM_EDILDI && durum != Durum.IADE_EDILDI
+                    && telefon.isEmpty() && kayitTelefonu.isEmpty())
+                throw new IllegalArgumentException("Etkin misafir gönderide telefon eksik.");
+            gonderi.gecmisiYukle(alanSayisi >= DOGRULAMA_ALAN_SAYISI && !alan[14].isEmpty()
+                    ? java.util.List.of(alan[14].split(";", -1)) : java.util.List.of());
             return gonderi;
         } catch (GecersizKargoException | IllegalArgumentException | DateTimeParseException hata) {
             throw new IOException(satirNo + ". satırdaki gönderi geçersiz.", hata);
         }
     }
 
-    /** Eski yerleştirme kayıtlarına bir kez kod verir, özgün yerleştirme zamanını korur. */
+    /**
+     * Eski yerleştirme kayıtlarına bir kez kod verir, özgün yerleştirme zamanını korur.
+     */
     public static Map<String, Gonderi> teslimKodlariniTamamla() throws IOException {
         return kilitli(() -> {
             Map<String, Gonderi> kayitlar = oku();
@@ -163,20 +199,25 @@ public final class DosyaIslemleri {
         });
     }
 
-    /** Eski biçimlerde yeri olmayan kurye kodunu varsa geri yükler. */
+    /**
+     * Eski biçimlerde yeri olmayan kurye kodunu varsa geri yükler.
+     */
     private static void kuryeBagla(Gonderi gonderi, String kod) {
         if (!kod.isEmpty()) {
             gonderi.kuryeGrubunaEkle(kod);
         }
     }
 
+    /**
+     * Dosyadaki nokta numarasının desteklenen ağ noktalarından biri olduğunu denetler.
+     */
     private static void noktaDogrula(String nokta) {
-        if (!"N1".equals(nokta) && !"N2".equals(nokta)) {
-            throw new IllegalArgumentException("Teslimat noktası geçersiz.");
-        }
+        Istasyon.dogrula(nokta);
     }
 
-    /** Güncel kayıtları kilit altında okuyup değiştirir ve tek işlemde yazar. */
+    /**
+     * Güncel kayıtları kilit altında okuyup değiştirir ve tek işlemde yazar.
+     */
     public static Gonderi guncelle(KayitGuncelleme islem)
             throws IOException, DolapDoluException {
         return degistir(kayitlar -> {
@@ -188,7 +229,9 @@ public final class DosyaIslemleri {
         });
     }
 
-    /** Bir veya daha fazla değişikliği, bütün işlem başarılıysa tek yazımla kaydeder. */
+    /**
+     * Bir veya daha fazla değişikliği, bütün işlem başarılıysa tek yazımla kaydeder.
+     */
     public static <T, E extends Exception> T degistir(KayitIslemi<T, E> islem)
             throws IOException, E {
         return kilitli(() -> {
@@ -199,19 +242,32 @@ public final class DosyaIslemleri {
         });
     }
 
-    /** Kilitli değişiklik işlevinin imzası. */
+    /**
+     * Kilit altında güncel gönderi haritasını değiştirip sonuç üreten genel işlevsel arayüz.
+     */
     @FunctionalInterface
     public interface KayitIslemi<T, E extends Exception> {
+        /**
+         * Güncel kayıt haritası üzerinde işlemi yürütür.
+         */
         T uygula(Map<String, Gonderi> kayitlar) throws IOException, E;
     }
 
+    /**
+     * Kilit altında tek gönderiyi güncelleyen ve değiştirilmiş kaydı döndüren işlevsel arayüz.
+     */
     @FunctionalInterface
     public interface KayitGuncelleme {
+        /**
+         * Güncellenen gönderiyi döndürür.
+         */
         Gonderi uygula(Map<String, Gonderi> kayitlar)
                 throws IOException, DolapDoluException;
     }
 
-    /** Takip numarası ayrılana ve yeni satır yazılana kadar kayıtları kilitli tutar. */
+    /**
+     * Takip numarası ayrılana ve yeni satır yazılana kadar kayıtları kilitli tutar.
+     */
     public static Gonderi kaydet(Function<Map<String, Gonderi>, Gonderi> olustur)
             throws IOException {
         return degistir(kayitlar -> {
@@ -223,7 +279,9 @@ public final class DosyaIslemleri {
         });
     }
 
-    /** Okuma ve dosya değiştirme işlemlerini süreçler arasında sıraya alır. */
+    /**
+     * Okuma ve dosya değiştirme işlemlerini süreçler arasında sıraya alır.
+     */
     private static synchronized <T, E extends Exception> T kilitli(DosyaIslemi<T, E> islem)
             throws IOException, E {
         Files.createDirectories(DOSYA.getParent());
@@ -238,14 +296,20 @@ public final class DosyaIslemleri {
         }
     }
 
-    /** Kilit altında çalışan dosya işleminin ortak imzası. */
+    /**
+     * Dosya kilidi altında yürütülen ve sonucu geri döndüren genel işlevsel arayüz.
+     */
     @FunctionalInterface
     private interface DosyaIslemi<T, E extends Exception> {
-        /** İşlemi çalıştırır ve sonucunu döndürür. */
+        /**
+         * İşlemi çalıştırır ve sonucunu döndürür.
+         */
         T calistir() throws IOException, E;
     }
 
-    /** Tüm satırlar yazılana kadar önceki dosyayı yerinde tutar. */
+    /**
+     * Tüm satırlar yazılana kadar önceki dosyayı yerinde tutar.
+     */
     private static void yaz(Map<String, Gonderi> kayitlar) throws IOException {
         for (Gonderi gonderi : kayitlar.values()) {
             if (gonderi.getDurum() == Durum.YERLESTIRILDI && gonderi.getTeslimKodu() == null) {
@@ -273,7 +337,9 @@ public final class DosyaIslemleri {
         }
     }
 
-    /** Model alanlarını dosya başlığındaki sırayla yazar. */
+    /**
+     * Model alanlarını dosya başlığındaki sırayla yazar.
+     */
     private static String tsvSatiri(Gonderi gonderi) {
         TeslimatKaydi teslimat = gonderi.getTeslimatKaydi();
         return String.join("\t", gonderi.getTakipNo(), gonderi.getAlici(), gonderi.getAliciHesabi(),
@@ -283,6 +349,9 @@ public final class DosyaIslemleri {
                 teslimat == null ? "" : teslimat.getDolapNo(),
                 teslimat == null ? "" : teslimat.getYerlestirmeZamani().toString(),
                 gonderi.getKuryeKodu() == null ? "" : gonderi.getKuryeKodu(),
-                gonderi.getTeslimKodu() == null ? "" : gonderi.getTeslimKodu());
+                gonderi.getTeslimKodu() == null ? "" : gonderi.getTeslimKodu(),
+                gonderi.getTelefon() == null ? "" : gonderi.getTelefon(),
+                Boolean.toString(gonderi.misafirMi()), String.join(";", gonderi.getGecmis()),
+                gonderi.getKayitTelefonu() == null ? "" : gonderi.getKayitTelefonu());
     }
 }
