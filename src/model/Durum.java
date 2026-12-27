@@ -4,5 +4,7 @@ package model;
 public enum Durum {
     KAYITLI,
     NOKTA_SECILDI,
-    YERLESTIRILDI
+    YERLESTIRILDI,
+    TESLIM_EDILDI,
+    IADE_EDILDI
 }

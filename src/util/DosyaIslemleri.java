@@ -17,6 +17,8 @@ import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Scanner;
+import java.security.SecureRandom;
+import java.util.Locale;
 import java.util.function.Function;
 import model.Boyut;
 import model.Durum;
@@ -28,9 +30,14 @@ import model.TeslimatKaydi;
 public final class DosyaIslemleri {
     private static final Path DOSYA = Path.of("data", "gonderiler.tsv");
     private static final String ESKI_BASLIK = "takipNo\talici\taliciHesabi\tfirma\ttur\tboyut\tdurum";
-    private static final String BASLIK = ESKI_BASLIK + "\tnoktaNo\tdolapNo\tyerlestirmeZamani";
+    private static final String DOLAP_BASLIGI = ESKI_BASLIK + "\tnoktaNo\tdolapNo\tyerlestirmeZamani";
+    private static final String KURYE_BASLIGI = DOLAP_BASLIGI + "\tkuryeKodu";
+    private static final String BASLIK = KURYE_BASLIGI + "\tteslimKodu";
     private static final int ESKI_ALAN_SAYISI = 7;
-    private static final int ALAN_SAYISI = 10;
+    private static final int DOLAP_ALAN_SAYISI = 10;
+    private static final int KURYE_ALAN_SAYISI = 11;
+    private static final int ALAN_SAYISI = 12;
+    private static final SecureRandom RASTGELE = new SecureRandom();
 
     /** Dosya işlemleri için nesne oluşturulmaz. */
     private DosyaIslemleri() { }
@@ -52,10 +59,13 @@ public final class DosyaIslemleri {
                 throw new IOException("Gönderi dosyasının başlığı eksik.");
             }
             String baslik = okuyucu.nextLine();
-            if (!BASLIK.equals(baslik) && !ESKI_BASLIK.equals(baslik)) {
-                throw new IOException("Gönderi dosyasının başlığı geçersiz.");
-            }
-            int alanSayisi = ESKI_BASLIK.equals(baslik) ? ESKI_ALAN_SAYISI : ALAN_SAYISI;
+            int alanSayisi = switch (baslik) {
+                case ESKI_BASLIK -> ESKI_ALAN_SAYISI;
+                case DOLAP_BASLIGI -> DOLAP_ALAN_SAYISI;
+                case KURYE_BASLIGI -> KURYE_ALAN_SAYISI;
+                case BASLIK -> ALAN_SAYISI;
+                default -> throw new IOException("Gönderi dosyasının başlığı geçersiz.");
+            };
             int satirNo = 1;
             while (okuyucu.hasNextLine()) {
                 satirNo++;
@@ -83,13 +93,18 @@ public final class DosyaIslemleri {
             Gonderi gonderi = GonderiTuru.valueOf(alan[4]).olustur(
                     alan[0], alan[1], alan[2], alan[3], Boyut.valueOf(alan[5]));
             Durum durum = Durum.valueOf(alan[6]);
-            String nokta = alanSayisi == ALAN_SAYISI ? alan[7] : "";
-            String dolap = alanSayisi == ALAN_SAYISI ? alan[8] : "";
-            String zaman = alanSayisi == ALAN_SAYISI ? alan[9] : "";
+            String nokta = alanSayisi >= DOLAP_ALAN_SAYISI ? alan[7] : "";
+            String dolap = alanSayisi >= DOLAP_ALAN_SAYISI ? alan[8] : "";
+            String zaman = alanSayisi >= DOLAP_ALAN_SAYISI ? alan[9] : "";
+            String kuryeKodu = alanSayisi >= KURYE_ALAN_SAYISI ? alan[10] : "";
+            String teslimKodu = alanSayisi == ALAN_SAYISI ? alan[11] : "";
+            if (durum != Durum.YERLESTIRILDI && !teslimKodu.isEmpty()) {
+                throw new IllegalArgumentException("Etkin olmayan teslim kodu.");
+            }
 
             switch (durum) {
                 case KAYITLI -> {
-                    if (!nokta.isEmpty() || !dolap.isEmpty() || !zaman.isEmpty()) {
+                    if (!nokta.isEmpty() || !dolap.isEmpty() || !zaman.isEmpty() || !kuryeKodu.isEmpty()) {
                         throw new IllegalArgumentException("Kayıtlı gönderide teslimat bilgisi olamaz.");
                     }
                 }
@@ -99,20 +114,59 @@ public final class DosyaIslemleri {
                         throw new IllegalArgumentException("Henüz yerleştirme yapılamaz.");
                     }
                     gonderi.noktaSec(nokta);
+                    kuryeBagla(gonderi, kuryeKodu);
                 }
-                case YERLESTIRILDI -> {
+                case YERLESTIRILDI, TESLIM_EDILDI, IADE_EDILDI -> {
                     noktaDogrula(nokta);
                     if (!dolap.matches(nokta + "-[KOB][1-3]")) {
                         throw new IllegalArgumentException("Dolap numarası geçersiz.");
                     }
                     gonderi.noktaSec(nokta);
+                    kuryeBagla(gonderi, kuryeKodu);
                     gonderi.dolabaYerlestir(new TeslimatKaydi(gonderi.getTakipNo(),
                             nokta, dolap, LocalDateTime.parse(zaman)));
+                    if (durum == Durum.TESLIM_EDILDI || durum == Durum.IADE_EDILDI) {
+                        if (alanSayisi != ALAN_SAYISI) {
+                            throw new IllegalArgumentException("Tamamlanmış teslim veya iade eski biçimde bulunamaz.");
+                        }
+                        if (durum == Durum.TESLIM_EDILDI) {
+                            gonderi.teslimDurumunuYukle();
+                        } else {
+                            gonderi.iadeDurumunuYukle();
+                        }
+                    } else if (!teslimKodu.isEmpty()) {
+                        gonderi.teslimKoduAta(teslimKodu);
+                    } else if (alanSayisi == ALAN_SAYISI) {
+                        throw new IllegalArgumentException("Teslim kodu eksik.");
+                    }
                 }
             }
             return gonderi;
         } catch (GecersizKargoException | IllegalArgumentException | DateTimeParseException hata) {
             throw new IOException(satirNo + ". satırdaki gönderi geçersiz.", hata);
+        }
+    }
+
+    /** Eski yerleştirme kayıtlarına bir kez kod verir, özgün yerleştirme zamanını korur. */
+    public static Map<String, Gonderi> teslimKodlariniTamamla() throws IOException {
+        return kilitli(() -> {
+            Map<String, Gonderi> kayitlar = oku();
+            boolean degisti = false;
+            for (Gonderi gonderi : kayitlar.values()) {
+                if (gonderi.getDurum() == Durum.YERLESTIRILDI && gonderi.getTeslimKodu() == null) {
+                    gonderi.teslimKoduAta(String.format(Locale.ROOT, "%06d", RASTGELE.nextInt(1_000_000)));
+                    degisti = true;
+                }
+            }
+            if (degisti) yaz(kayitlar);
+            return kayitlar;
+        });
+    }
+
+    /** Eski biçimlerde yeri olmayan kurye kodunu varsa geri yükler. */
+    private static void kuryeBagla(Gonderi gonderi, String kod) {
+        if (!kod.isEmpty()) {
+            gonderi.kuryeGrubunaEkle(kod);
         }
     }
 
@@ -125,15 +179,30 @@ public final class DosyaIslemleri {
     /** Güncel kayıtları kilit altında okuyup değiştirir ve tek işlemde yazar. */
     public static Gonderi guncelle(KayitGuncelleme islem)
             throws IOException, DolapDoluException {
-        return kilitli(() -> {
-            Map<String, Gonderi> kayitlar = oku();
+        return degistir(kayitlar -> {
             Gonderi gonderi = islem.uygula(kayitlar);
             if (gonderi == null || kayitlar.get(gonderi.getTakipNo()) != gonderi) {
                 throw new IOException("Güncellenen gönderi kayıtlar arasında bulunamadı.");
             }
-            yaz(kayitlar);
             return gonderi;
         });
+    }
+
+    /** Bir veya daha fazla değişikliği, bütün işlem başarılıysa tek yazımla kaydeder. */
+    public static <T, E extends Exception> T degistir(KayitIslemi<T, E> islem)
+            throws IOException, E {
+        return kilitli(() -> {
+            Map<String, Gonderi> kayitlar = oku();
+            T sonuc = islem.uygula(kayitlar);
+            yaz(kayitlar);
+            return sonuc;
+        });
+    }
+
+    /** Kilitli değişiklik işlevinin imzası. */
+    @FunctionalInterface
+    public interface KayitIslemi<T, E extends Exception> {
+        T uygula(Map<String, Gonderi> kayitlar) throws IOException, E;
     }
 
     @FunctionalInterface
@@ -145,13 +214,11 @@ public final class DosyaIslemleri {
     /** Takip numarası ayrılana ve yeni satır yazılana kadar kayıtları kilitli tutar. */
     public static Gonderi kaydet(Function<Map<String, Gonderi>, Gonderi> olustur)
             throws IOException {
-        return kilitli(() -> {
-            Map<String, Gonderi> kayitlar = oku();
+        return degistir(kayitlar -> {
             Gonderi yeni = olustur.apply(kayitlar);
             if (kayitlar.putIfAbsent(yeni.getTakipNo(), yeni) != null) {
                 throw new IOException("Takip numarası daha önce kullanılmış.");
             }
-            yaz(kayitlar);
             return yeni;
         });
     }
@@ -180,6 +247,11 @@ public final class DosyaIslemleri {
 
     /** Tüm satırlar yazılana kadar önceki dosyayı yerinde tutar. */
     private static void yaz(Map<String, Gonderi> kayitlar) throws IOException {
+        for (Gonderi gonderi : kayitlar.values()) {
+            if (gonderi.getDurum() == Durum.YERLESTIRILDI && gonderi.getTeslimKodu() == null) {
+                gonderi.teslimKoduAta(String.format(Locale.ROOT, "%06d", RASTGELE.nextInt(1_000_000)));
+            }
+        }
         Path gecici = Files.createTempFile(DOSYA.getParent(), "gonderiler-", ".tmp");
         try {
             try (BufferedWriter yazici = new BufferedWriter(new FileWriter(gecici.toFile(),
@@ -209,6 +281,8 @@ public final class DosyaIslemleri {
                 gonderi.getDurum().name(),
                 gonderi.getNoktaNo() == null ? "" : gonderi.getNoktaNo(),
                 teslimat == null ? "" : teslimat.getDolapNo(),
-                teslimat == null ? "" : teslimat.getYerlestirmeZamani().toString());
+                teslimat == null ? "" : teslimat.getYerlestirmeZamani().toString(),
+                gonderi.getKuryeKodu() == null ? "" : gonderi.getKuryeKodu(),
+                gonderi.getTeslimKodu() == null ? "" : gonderi.getTeslimKodu());
     }
 }

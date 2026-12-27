@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
 import service.KargoYonetimi;
 
-/** SmartBox kayıt prototipinin giriş noktası. */
+/** SmartBox konsol uygulamasının giriş noktası. */
 public final class Main {
     /** Giriş sınıfından nesne oluşturulmaz. */
     private Main() { }
@@ -15,7 +15,7 @@ public final class Main {
         KargoYonetimi kargoYonetimi = new KargoYonetimi();
         try (Scanner girdi = new Scanner(System.in, StandardCharsets.UTF_8)) {
             int kayitSayisi = kargoYonetimi.kayitlariYukle();
-            System.out.println("SmartBox | Gönderi kaydı");
+            System.out.println("SmartBox | Gönderi ve dağıtım yönetimi");
             System.out.println("Yüklenen kayıt sayısı > " + kayitSayisi);
             new KonsolMenu(kargoYonetimi, girdi).calistir();
         } catch (IOException hata) {
