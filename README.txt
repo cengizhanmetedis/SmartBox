@@ -1,179 +1,283 @@
-SmartBox - 4. Tur Geliştirme ve Devir Notu
-- Geliştirici: Selman
-- Çalışma dönemi: 16-20 Aralık 2026
-- Çalışma dalı: selman-tur4
-- Temel alınan dal: tur3-rol-konsollari (7105a62)
-- Görev: Alıcı, teslimat, iade ve eş zamanlı kurye işlemleri
-- Durum: Geliştirme ve temel kabul testleri tamamlandı; son kalıcılık kontrolü ve GitHub teslimi bekleniyor.
-1. Görevin Amacı
-Alıcının kendi hesabıyla giriş yapması, gönderilerini ve doluluk bilgilerini görmesi, teslimat noktası seçmesi ve tek kullanımlık kodla kargosunu teslim alması amaçlandı. Yaklaşan ve dolan teslim süreleri, görevli iadesi, durum özeti ve eş zamanlı kurye işlemleri mevcut SmartBox altyapısına eklendi.
-2. Üçüncü Tur Devir Kabulü
-- 17 Aralık 2026 tarihinde üçüncü tur kaynakları devralındı.
-- N1 ve N2 noktalarına ait iki gönderi aynı kurye grubuna alındı.
-- N1'deki yerleştirme sırasında N2 gönderisi NOKTA_SECILDI durumunda kaldı.
-- Program yeniden açıldıktan sonra aynı kurye koduyla grup sorgulandı ve N2 yerleştirmesi tamamlandı.
-- N1'de bir büyük dolap boşken iki büyük gönderinin toplu ataması reddedildi.
-- İki gönderi de NOKTA_SECILDI durumunda, N1-B3 bölmesi boş kaldı.
-- Sonuç: BAŞARILI.
-3. Oluşturulan Sınıflar
-AliciKonsolu.java (app)
-- Hesap adıyla giriş ve oturum kapatma işlemlerini yönetir.
-- calistir() alıcı menüsünü açar.
-- kargolariListele() alıcının kendi gönderilerini gösterir.
-- noktaSec() ilgili gönderiye teslimat noktası seçer.
-- teslimBilgisi() ve teslimBilgisiYaz() teslim kodunu, son teslim zamanını ve süre uyarısını gösterir.
-- teslimAl() takip numarası, nokta ve teslim koduyla teslim işlemini başlatır.
-- Mevcut KonsolGirdisi altyapısı yeniden kullanılır.
-KuryeYarisTesti.java (app)
-- İki kurye grubunun son uygun dolap için eş zamanlı yarışını test eder.
-- KuryeGorevi iç sınıfı Runnable arayüzünü uygular.
-- gonderiHazirla() örnek gönderileri oluşturur ve N1'e yönlendirir.
-- main() test verilerini hazırlar, iş parçacıklarını başlatır ve kalıcı sonuçları doğrular.
-- Mevcut veri dosyası bulunan dizinde çalışmayı reddeder.
-4. Düzenlenen Mevcut Sınıflar
-KonsolMenu.java
-- Ana menüye 9. seçenek olarak alıcı konsolu eklendi. Önceki rol ekranları ve sorgular korundu.
-YonetimKonsolu.java
-- 7: Yaklaşan ve dolan teslim süreleri.
-- 8: Süresi dolan gönderiyi iade et.
-- 9: Durum ve doluluk özeti.
-- İade işlemi kullanıcı onayına bağlandı.
-KargoYonetimi.java
-- aliciGirisi() kayıtlı hesabı doğrular; aliciGonderileri() hesaba ait kayıtları listeler.
-- aliciNoktaSec() nokta seçer; alicininGonderisi() sahiplik kontrolünü yapar.
-- aliciTeslimBilgisi() teslim bilgisini ilgili alıcıya döndürür.
-- aliciTeslimAl() sahiplik ve teslim kontrollerini kilitli dosya işlemi içinde yürütür.
-- sureleriYazdir() yaklaşan ve dolan gönderileri listeler.
-- iadeEt() kontrollü iade işlemini gerçekleştirir.
-- durumOzetiYazdir() EnumMap ile durum sayılarını ve dolap panellerini gösterir.
-- dolaplariYukle() yalnızca YERLESTIRILDI durumundaki gönderilerden doluluk oluşturur.
-- Önceki kurye grubu, toplu yerleştirme ve gönderi yönetimi işlevleri korundu.
-Durum.java
-- TESLIM_EDILDI ve IADE_EDILDI durumları eklendi. Önceki üç durum korundu.
-Gonderi.java
-- teslimKodu alanı, getTeslimKodu() ve teslimKoduAta() eklendi.
-- teslimEt() durum, nokta, süre ve kod kontrollerinden sonra teslimi tamamlar.
-- iadeEt() durum, nokta ve süre kontrollerinden sonra iadeyi tamamlar.
-- teslimDurumunuYukle() ve iadeDurumunuYukle() tamamlanmış kayıtları geri yükler.
-- Teslim veya iade tamamlandığında kod null yapılır. Genel toString() çıktısına teslim kodu eklenmez.
-TeslimatKaydi.java
-- TESLIM_SURESI_GUN sabiti 3 olarak tanımlandı.
-- getSonTeslimZamani() yerleştirme tarihine üç gün ekler.
-- suresiDolduMu() ve suresiYaklastiMi() tarih karşılaştırmalarını yapar.
-- Önceki yapıcı metotlar ve yerleştirme zamanı korundu.
-DosyaIslemleri.java
-- TSV biçimi 11 sütundan 12 sütuna genişletildi.
-- satirOku() ve tsvSatiri() yeni durum ve teslim kodu alanını destekler.
-- teslimKodlariniTamamla() eski yerleştirilmiş kayıtlara eksik teslim kodunu bir kez atar.
-- yaz() yeni yerleştirmeler için eksik teslim kodlarını üretir ve kayıtları dosyaya yazar.
-- Mevcut kilitli(), guncelle() ve degistir() altyapısı korundu.
-5. Kullanılan Java ve OOP Kavramları
-Kavram	Uygulamadaki karşılığı
-Kapsülleme	private alanlar ve kontrollü durum değiştirme metotları
-Enum	Durum, Boyut ve GonderiTuru
-Koleksiyonlar	List, Map, EnumMap
-Rastgele sayı	SecureRandom ve altı haneli teslim kodu
-Tarih işlemleri	LocalDateTime, plusDays(), plusHours(), isBefore(), isAfter()
-Tarih biçimlendirme	DateTimeFormatter, dd.MM.yyyy HH:mm:ss
-Özel hata ve çoklu catch	DolapDoluException, GecersizKargoException ve ortak hata yönetimi
-Eş zamanlılık	Thread, Runnable, synchronized, join(), CountDownLatch
-Dosya işlemleri	UTF-8 TSV, FileChannel, try-with-resources ve geçici dosya
-Yeniden kullanım	Önceki dolap hiyerarşisi, KargoYonetimi ve KonsolGirdisi
-6. Algoritmalar ve Tasarım Kararları
-Alıcı giriş sistemi
-- Girilen hesap kayıtlı gönderiler üzerinden doğrulanır; yalnızca ilgili hesabın gönderileri listelenir.
-- Gönderiye müdahale etmeden önce sahiplik kontrolü yapılır.
-- Nokta seçimi sonrası mevcut kurye grubu altyapısı kullanılabilir.
-- Bu, eğitim amaçlı hesap bazlı konsol girişidir; parola doğrulaması veya gerçek erişim yetkilendirmesi içermez.
-Teslim kodu ve teslim alma sistemi
-- SecureRandom ile başında sıfır bulunabilen altı haneli kod üretilir.
-- Kod, ilgili gönderinin teslim işlemi için kullanılır; genel takip sorgusunda gösterilmez.
-- Teslim için gönderinin YERLESTIRILDI durumunda olması, doğru alıcı, doğru nokta, geçerli süre ve doğru kod gerekir.
-- Başarılı teslimde durum TESLIM_EDILDI olur ve kod geçersizleşir.
-- Doluluk yalnızca YERLESTIRILDI kayıtlarından hesaplandığı için bölme yeniden kullanılabilir.
-- Başarısız işlemler kalıcı güncellemeye ulaşmaz.
-Süre aşımı ve iade sistemi
-- Teslim süresi yerleştirme zamanından itibaren üç gün olarak belirlendi.
-- Son 24 saat, yaklaşan teslim süresi olarak kabul edildi.
-- Süre dolduğunda alıcı teslim işlemi yapamaz; dolap iade tamamlanana kadar dolu kalır.
-- Yönetim konsolunda görevli onayıyla iade yapılır. Yanlış nokta, erken iade ve uygun olmayan durumlar reddedilir.
-- Başarılı iadede durum IADE_EDILDI olur, kod geçersizleşir ve bölme boş görünür.
-- Üç günlük süre, 24 saatlik uyarı sınırı ve iade menüsünün konumu bu turdaki tasarım kararlarıdır.
-7. Thread ve Eş Zamanlılık Yönetimi
-- N1-B1 ve N1-B2 doluyken N1-B3 için iki ayrı kurye grubu yarıştırıldı.
-- KuryeGorevi implements Runnable ile iki görev, iki Thread nesnesine verildi.
-- start() ile görevler başlatıldı. CountDownLatch ortak başlangıç sağladı.
-- Mevcut DosyaIslemleri.kilitli() static synchronized metodu ve FileChannel kilidi kullanıldı. Okuma, uygun dolap seçimi ve yazma aynı kritik bölümde yürütüldü.
-- join() ile iki görevin tamamlanması beklendi.
-- Kapasitesi yetersiz kalan görev DolapDoluException ile reddedildi.
-- Yarış sonrası veriler yeniden okunarak tek kazanan, tek reddedilen ve doğru dolap ataması doğrulandı.
-- Test, asıl proje verilerinden ayrı boş bir geçici dizinde yürütüldü.
-8. Kalıcı Veri Yönetimi
-- Veri dosyası: data/gonderiler.tsv (UTF-8).
-- Eski 7, 10 ve 11 sütunlu biçimler desteklenir. Yeni biçim 12 sütunludur.
-- Alan sırası: takipNo, alici, aliciHesabi, firma, tur, boyut, durum, noktaNo, dolapNo, yerlestirmeZamani, kuryeKodu, teslimKodu.
-- Eski yerleştirmelerin zamanı korunarak eksik kodları tamamlanır.
-- Son teslim zamanı ayrı sütun yerine yerleştirme zamanından hesaplanır.
-- Teslim ve iade sonrasında geçmiş yerleştirme bilgisi korunur, kod alanı boş bırakılır.
-- Dosya kilitleme, geçici dosyaya yazma ve desteklendiğinde atomik değiştirme mekanizması korunur.
-- Teslim kodu TSV'de açık metin tutulur; üretim ortamında ek güvenlik önlemleri gerekir.
-- Yerel test verileri, IDE ayarları, ZIP arşivleri ve derleme çıktıları teslim commit'ine alınmayacaktır.
-9. Proje Yönergesiyle Eşleşen Gereksinimler
-4. tur gereksinimi	Kod karşılığı	Yerel kabul
-Alıcı girişi ve kendi kargolarını görme	AliciKonsolu, aliciGirisi(), aliciGonderileri()	Başarılı
-Doluluk ve nokta seçimi	panelleriYazdir(), aliciNoktaSec()	Panel ve sahiplik kontrolü başarılı; geçerli alıcı nokta seçimi ayrıca doğrulanacak
-Tek kullanımlık kod ve son teslim zamanı	teslimKodu, TeslimatKaydi	Başarılı
-Yanlış nokta/kod ve tekrar kullanımı reddetme	teslimEt()	Başarılı
-Geçerli teslimde bölmeyi boşaltma	TESLIM_EDILDI, dolaplariYukle()	Başarılı
-Yaklaşan ve dolan süreler, iade, özet	sureleriYazdir(), iadeEt(), durumOzetiYazdir()	Başarılı
-Thread, Runnable, synchronized, join()	KuryeYarisTesti, DosyaIslemleri	Başarılı
-Son kalıcılık kontrolü ve PR teslimi	TSV, GitHub	Bekliyor
-10. Test Senaryoları ve Sonuçları
-Alıcı giriş sistemi - 17 Aralık 2026
-- selman.test hesabıyla giriş yapıldı ve yalnızca ilgili gönderi listelendi.
-- Ceren'e ait gönderi listelenmedi; başka alıcının gönderisini değiştirme girişimi reddedildi.
-- Kayıtlı olmayan hesapla giriş engellendi.
-- Sonuç: BAŞARILI.
-Teslim kodu ve teslim alma - 17 Aralık 2026
-- Altı haneli teslim kodu ve üç günlük son teslim zamanı görüntülendi.
-- Yanlış nokta ve doğru noktada yanlış kod reddedildi.
-- Doğru nokta ve kod ile RQSKHOY08Z numaralı gönderi TESLIM_EDILDI durumuna geçti.
-- N1-O1 bölmesi boşaldı. Aynı kodla tekrar teslim reddedildi.
-- N1 doluluğu %33,33'ten %22,22'ye; ağ doluluğu %22,22'den %16,67'ye düştü.
-- N2 doluluğu %11,11 olarak korundu.
-- Sonuç: BAŞARILI.
-Süre aşımı ve iade - 17/18 Aralık 2026
-- Asıl projede yedi gönderi doğru sayıldı ve erken iade girişimi reddedildi.
-- Ayrı geçici test dizininde TEST000101 ve TEST000102 oluşturuldu.
-- TEST000101 süresi dolmuş, TEST000102 süresi yaklaşıyor olarak listelendi.
-- Görevli onayıyla TEST000101 iade edildi ve IADE_EDILDI durumuna geçti.
-- N1-O1 boşaldı. N1 doluluğu %0, N2 doluluğu %11,11 ve ağ doluluğu %5,56 oldu.
-- Asıl proje verileri bu testte değiştirilmedi.
-- Sonuç: BAŞARILI.
-Thread ve eş zamanlılık - 18 Aralık 2026
-- N1'de iki büyük dolap dolduruldu ve son uygun bölme B3 bırakıldı.
-- İki kurye grubu eş zamanlı başlatıldı.
-- Kurye 1 N1-B3'e yerleşti; Kurye 2 kapasite nedeniyle reddedildi.
-- Reddedilen gönderi NOKTA_SECILDI durumunda kaldı.
-- Tek başarılı ve tek reddedilen işlem görüldü; aynı dolaba iki gönderi atanmadı.
-- N1 doluluğu %22,22'den %33,33'e yükseldi. N2 %0, ağ %16,67 oldu.
-- Kalıcı kayıtlar yeniden okunarak sonuçlar doğrulandı.
-- Konsol sonucu: YARIŞ TESTİ: BAŞARILI.
-Son kalıcı veri kontrolü
-- Önceki yeniden açılışta teslim edilmiş kaydın korunduğu görüldü.
-- Son sürümde asıl projeyi yeniden açarak yedi gönderinin ve doluluk değerlerinin korunması ayrıca doğrulanacak.
-- Beklenen: KAYITLI 1, NOKTA_SECILDI 2, YERLESTIRILDI 3, TESLIM_EDILDI 1, IADE_EDILDI 0; ağ doluluğu %16,67.
-- Süresi dolmuş kodla teslimin reddedilmesi ve iade sonrası ayrı yeniden açılış testi, son yerel kabulde ayrıca doğrulanabilir.
-11. Karşılaşılan Sorunlar ve Çözümleri
-- Önceki turlar main dalına birleştirilmemişti. Git geçmişinde üçüncü turun ikinci tur üzerine kurulduğu doğrulandı.
-- git worktree ile SmartBox-Tur4 klasörü ve selman-tur4 dalı oluşturuldu; önceki çalışma dizini korundu.
-- Uzun Java kodları kopyalanırken eksik satırlar nedeniyle derleme sorunu yaşandı. Paket yapısı korunmuş ZIP dosyalarıyla doğrudan dosya aktarımı yapıldı.
-- Süre aşımı testi için bilgisayar saati değiştirilmedi; geçmiş tarihli veriler ayrı geçici dizinde oluşturuldu.
-- Kurye yarış testi de ayrı ve boş geçici dizinde çalıştırılarak asıl kayıtlar korundu.
-12. Sonraki Tura Devir Notları
-- Alıcı, teslim, iade ve eş zamanlı kurye işlevleri güncel kaynaklara eklendi.
-- JDK 21 veya üstü kullanılmalıdır. Yarış testi app.KuryeYarisTesti sınıfıyla boş bir çalışma dizininde çalıştırılmalıdır.
-- Önceki turların rol konsolları ve toplu yerleştirme mantığı korunmuştur.
-- README.txt kullanım ve test bilgileriyle güncellenmeli; son kalıcılık kontrolü tamamlanmalıdır.
-- Commit, push ve Pull Request işlemleri henüz gerçekleştirilmemiştir. PR, Cengizhan'ın incelemesine ve kabul testine sunulacaktır.
-- Temiz klasörde derleme ve uçtan uca final kabulü, sonraki ekip kontrolünde gerçekleştirilmelidir.
+SMARTBOX - Akıllı Kargo Teslimat & Dolap Yönetim Sistemi
+
+BMT-209 Nesne Tabanlı Programlama | 2026-2027 Güz | 2. Şube
+
+Gazi Üniversitesi, Teknoloji Fakültesi, Bilgisayar Mühendisliği
+
+1. PROJE HAKKINDA
+
+SmartBox, kargo alıcısı, kargo firması, dağıtım merkezi, kurye ve kargomat
+
+işlemlerinin canlandırıldığı Java konsol uygulamasıdır. 12 temsilî bölge,
+
+bölge başına 2 istasyon ve istasyon başına 9 bölme (3 küçük, 3 orta, 3 büyük)
+
+bulunur. Toplam 24 istasyon ve 216 bölme vardır.
+
+Gerçek dolap donanımı, kargo API'si veya SMS sağlayıcısı/operatörü kullanılmaz.
+
+2. GEREKSİNİMLER
+
+• JDK 21 veya üzeri (JRE tek başına derleme için yeterli değildir).
+
+• IntelliJ IDEA veya bir terminal.
+
+• Harici Java kütüphanesi, internet veya veritabanı gerekmez.
+
+• 24.12.2026 tarihinde OpenJDK 26.0.1 ile --release 21 kullanılarak
+
+derlendi ve JDK 26 üzerinde çalıştırıldı.
+
+3. DERLEME VE ÇALIŞTIRMA
+
+Tüm komutları SmartBox klasöründe çalıştırın. Önce java -version ve
+
+javac -version ile JDK'nın PATH üzerinde bulunduğunu kontrol edin.
+
+Windows PowerShell:
+
+New-Item -ItemType Directory -Path out -Force | Out-Null
+
+$sources = Get-ChildItem -Path src -Recurse -Filter *.java |
+
+ForEach-Object { $_.FullName }
+
+javac --release 21 -encoding UTF-8 -d out $sources
+
+java -Dfile.encoding=UTF-8 -cp out app.Main
+
+Linux/macOS (Bash):
+
+mkdir -p out
+
+find src -name '*.java' -print > sources.txt
+
+javac --release 21 -encoding UTF-8 -d out @sources.txt
+
+java -Dfile.encoding=UTF-8 -cp out app.Main
+
+IntelliJ IDEA:
+
+1. SmartBox klasörünü açınız; Project SDK olarak JDK 21+ seçimini yapınız.
+
+2. Eğer gerekliyse src klasörünü Sources Root olarak işaretleyin.
+
+3. src/app/Main.java dosyasındaki main metodunu çalıştırın.
+
+4. Run Configuration'daki Working directory değerini SmartBox'a ayarlayın.
+
+klasörü olduğundan emin olun.
+
+Türkçe karakterlerin doğru görüntülenmesi için terminal ya da IDE'de UTF-8 kodlaması seçili olmalıdır. ANSI renkleri desteklenir.
+
+başlık, uyarı ve hatalar desteklenen terminallerde renkli olarak gösterilebilir.
+
+Renk, NO_COLOR ortam değişkeni veya SMARTBOX_RENK=0 ile kapatılabilir.
+
+4. ANA MENÜ
+
+5. Gönderi yönetimi (yetkili): kayıt, sorgu, filtreleme, sıralama,
+
+düzeltme/silme (yalnız KAYITLI), süre takibi, iade, özet ve hesaplar.
+
+6. Dağıtım merkezi (yetkili): manuel grup oluşturma, gruba ekleme,
+
+bölge/kapasiteye göre otomatik kurye atama ve aktif görevler.
+
+7. Kurye: kurye koduyla gruptaki gönderiler ve istasyon durakları.
+
+8. Kargomat: görevli tekli yerleştirme veya sabit istasyonda toplu,
+
+doluluk paneli, iki aşamalı teslim ve metinsel görünüm.
+
+9. Alıcı / Misafir: telefon doğrulaması, kendi gönderileri, istasyon
+
+seçimi, teslimat referansı ve ilk teslim kodu.
+
+10. Kargo firması (yetkili): alıcının referansıyla kişisel bilgi
+
+girmeden gönderi kaydı ve operasyon sorgusu.
+
+11. Takip ve istasyon bilgileri: herkese açık durum ve doluluk sorgusu.
+
+12. Test ve simülasyon merkezi: model ve eş zamanlı kurye testi.
+
+13. Çıkış.
+
+Alt menülerde sıfır değerinin dönmesi, form girişinde iptal işlemiyle vazgeçilebilmesi.
+
+Kullanıcı tarafından hatalı sayı girişi durumunda, program tarafından kullanıcı uyarılacak ve yeniden giriş istenecektir.
+
+5. DEMO ROLLERİ VE TELEFONLAR
+
+Varsayılan eğitim PIN'leri:
+
+Gönderi yönetimi: 1111
+
+Dağıtım merkezi: 2222
+
+Kargo firması: 3333
+
+SMARTBOX_YONETIM_PIN, SMARTBOX_DAGITIM_PIN ve SMARTBOX_KARGO_PIN
+
+ortam değişkenleri ile değiştirilebilir. SMARTBOX_KARGOMAT_NOKTA ile
+
+sabit istasyon önceden atanabilir (örnek: Kızılay-1).
+
+İlk kez açılışta hesap dosyası mevcut değilse şu üç sentetik örnek oluşacaktır:
+
+05550000001 demo.ayse Demo Ayşe
+
+05550000002 demo.mert Demo Mert
+
+05550000003 demo.deniz Demo Deniz
+
+Misafir Örneğin; 05550000009. Hesap adı yazılmıyor. Telefon otomatik
+
+eşleştirilir; doğrulanmış telefon kayıtlı değilse misafir oturumudur.
+
+Var olan hesap dosyası sıfırlanmaz.
+
+Fiziksel telefona SMS gelmiyor. Kod, data/demo_sms.txt dosyasında maskeli olarak yer alıyor.
+
+telefon ile gösteriliyor. Her yeni SMS en son satırlardan okunmalıdır.
+
+SMS kodunun geçerlilik süresi 3 dakika olup, tekrar gönderim yapabilmek için 60 saniye beklemek gerekir. 3 kez yanlış girildiğinde bloke olur.
+
+SMS denemesi 5 dakika boyunca kilitlenir. İlk teslim kodunu/yetki PIN'ini almak için
+
+5 yanlış denemelik bir sınırlama ve 5 dakikalık bir kilitlenme süresi vardır. Alıcının oturum süresi ise 30 dakikadır.
+
+6. ÖRNEK UÇTAN UCA DEMO
+
+A) Görevli ile doğrudan kayıt
+
+1. Ana menü 1 > PIN 1111 > Gönderi kaydet.
+
+Örnek telefon 05550000001, firma Demo Kargo, tür Paket,
+
+boyut Orta girin; kaydı onaylayın. Takip numarasını not edin.
+
+2. Ana menü 5 > aynı telefon > data/demo_sms.txt içindeki yeni SMS
+
+kodu. Hesap otomatik eşleşir; kayıtlı gönderi görünür.
+
+3. Taleplerim ve kargolarım > ilgili gönderi > istasyon seç.
+
+Örneğin Kızılay-1 (liste numarası 1). Ana menüye dönün.
+
+B) Alternatif: referanslı kayıt
+
+1. Ana menü, seçenek 5 > misafir numarası 05550000009 > demo sms doğrulama.
+
+Teslimat referansı oluşturun ve referansı not edin.
+
+2. 6 ana menüye girin > PIN'inizi 3333 olarak girin > Kayıt işlemini referans yoluyla tamamlamak için; firmanın adını, türünü ve boyutunu belirtin.
+
+Referans sadece bir defa kullanılabilir. Alıcı tekrar oturum açarsa, yeni bir referans üretilir.
+
+açtığında oluşturulan gönderinin istasyonunu seçer.
+
+Aynı numara için yeni SMS alabilmeniz için 60 saniyelik bir süre geçmesi gerekiyor.
+
+C) Dağıtım, teslim etme ve yerleştirme (her iki kayıt için)
+
+Manuel kurye grubunu 1. Ana menü, 2 > PIN 2222, Manuel kurye grubu oluştur şeklinde yapabilir ve buradan listeyi görebilirsiniz.
+
+gönderiyi seçin. Kurye kodunu not edin.
+
+2. Ana Menü 3 > Kurye Kodu; Duraklar Ve Gönderileri Görüntüleme.
+
+3. Ana menü 4 > aynı istasyon > Kurye grubunu toplu yerleştir;
+
+Kurye numarasını giriniz. En küçük boş istasyon seçimini yapınız.
+
+bölme atanır. Grubun diğer istasyonları ayrı işlenir.
+
+4. Ana sayfa 5 > sesli doğrulama > bir gönderi > bir teslimata ilk kez başlama
+
+kod ve teslimat süresi. İlk kodu not edin. Oturumu kapatın.
+
+5. Ana menü 4 > doğru istasyon > Kargomu teslim al; takip numarası
+
+ve ilk teslimatın kodunu girin. Demodan yeni ikinci SMS kodunu getirin ve kutuya girin.
+
+sonrasında girin. İki kod farklı bir şekildedir. Teslimat başarıyla gerçekleştirildiğinde bölme işlemi yapın.
+
+yeniden boş görünür; teslim kodu geçersizleşir.
+
+6.Programı 0 ile kapatıp tekrar açın. Ana menü 7 > takip
+
+numarasıyla sorgula; TESLIM_EDILDI durumunu doğrulayın.
+
+Misafir telefon bölgesi teslim veya iade bittikten sonra teslimden
+
+açı; kayıtlı alıcı hesabı ve hesap dosyası saklı tutulur.
+
+Normal teslimat süresi, dolaba koyulduktan sonra 3 gün sürmektedir.
+
+Son 24 saat içinde uyarıyı aldığımızda teslimat süresi dolmuş kargo ile teslimatı gerçekleştiremeyiz;
+
+dolap, görevli iadesi tamamlanıncaya kadar dolu kalır (ana menü 1 > 8).
+
+7. VERİ DOSYALARI
+
+Göreli data/ dizini çalışma sırasında otomatik oluşturulur:
+
+gonderiler.tsv gönderi kayıtları (UTF-8, 16 sütun)
+
+hesaplar.tsv örnek/kalıcı alıcı hesapları
+
+demo_sms.txt yerel SMS ve bildirim simülasyonu
+
+dogrulamaları .properties SMS doğrulama karmaları, süre ve deneme sınırı
+
+*.lock süreçler arası dosya kilitleri
+
+*.tmp güvenli yazma sırasında geçici dosyalar
+
+Eski 7, 10, 11, 12 ve 15 sütunluk gönderi biçimleri de okunabiliyor.
+
+Mevcut iş verilerini silmeyin. Temiz demo için yeni, boş bir çalışma
+
+klasöründe derlenmiş sınıfların mutlak yolunu kullanarak app.Main başlatın.
+
+Program sentetik hesapları otomatik oluşturur. Aktif kodlar ve telefonlar
+
+yerel dosyalarda tutulduğundan data klasörünü gerçek kullanıcı verisiyle
+
+paylaşmayın. Bu uygulama üretim güvenliği sağlamaz.
+
+8. TESTLER
+
+Ana menü 8 > 1: model doğrulama, 12 bölge/24 istasyon/216 bölme, kayıtlı
+
+hesaplar, setter doğrulamaları ve dolu dolap hatası.
+
+Ana menü 8 > 2: ayrı geçici dizinde Thread ve Runnable ile iki kurye
+
+son uygun bölme için yarışır. Bir başarılı, bir reddedilen işlem beklenir;
+
+asıl uygulama verileri değiştirilmez.
+
+24.12.2026 kabul testi: Java 21 hedefli derleme, hatalı menü girişi,
+
+model ve yarış, kayıtlı/misafir hesap, referans, sahiplik, iki aşamalı
+
+teslim, yanlış nokta/kod, tekrar teslim, veri kalıcılığı, kapasite
+
+yetersizliğinde toplu işlemin korunması, süre aşımı ve iade testleri geçti.
+
+9. PAKETLER
+
+app giriş, rol konsolları ve simülasyonlar
+
+model gönderi/dolap hiyerarşileri, istasyon ve teslimat modelleri
+
+repository generic depo ve hesap kayıtları
+
+hizmet gönderi, dolap, SMS ve doğrulama iş mantığı
+
+util dosya I/O, telefon ve tarih yardımcıları
+
+exception özel checked/unchecked hatalar
